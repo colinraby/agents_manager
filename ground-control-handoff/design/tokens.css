@@ -1,0 +1,27 @@
+/* Ground Control design tokens. Colours and type are taken from colinraby.com (light and its dark-mode equivalents). */
+:root {
+  --paper: #f3efe6;     /* page background */
+  --sheet: #fbf9f4;     /* raised surfaces: office floor, cards */
+  --ink: #17150f;       /* primary text */
+  --ink2: #3b372d;      /* secondary text, "not working" accents */
+  --muted: #736c5d;     /* tertiary text. Use on paper or sheet only */
+  --rule: #d6cebd;      /* hairlines */
+  --rule2: #b9af99;     /* stronger hairlines, desk furniture, outline buttons */
+  --red: #a3241c;       /* WAITING ON FEEDBACK */
+  --red-ink: #fbf7f0;   /* text on red */
+  --navy: #1f3557;      /* header bar, primary buttons */
+  --navy-ink: #f7f4ee;  /* text on navy */
+  --navy-text: #1f3557; /* WORKING: text, robot fill, lit monitors */
+}
+.dark {
+  --paper: #12110d; --sheet: #1c1a15; --ink: #ebe5d8; --ink2: #cfc8b8; --muted: #8f8776;
+  --rule: #2d2a22; --rule2: #443f33; --red: #e0574b; --red-ink: #12110d;
+  --navy: #2b4a78; --navy-ink: #f7f4ee; --navy-text: #9fb7da;
+}
+/* Type: Newsreader (names, headlines, an agent's own words in italic), Inter (UI), IBM Plex Mono (labels, telemetry). */
+body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--paper); }
+.n { font-family: 'Newsreader', Georgia, serif; font-weight: 500; }
+.m { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 14px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 20px; }
+/* Buttons are square (no radius), matching the site. */
+button { border-radius: 0; }

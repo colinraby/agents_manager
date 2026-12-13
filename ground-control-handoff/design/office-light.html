@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ground Control, the office</title><!-- Static reference flattened from the design canvas. Sample data. Clicks do nothing here. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600&amp;family=Newsreader:ital,wght@0,400;0,500;1,400;1,500&amp;display=swap" rel="stylesheet">
+<style>
+
+body{margin:0;background:#f3efe6;--paper:#f3efe6;--sheet:#fbf9f4;--ink:#17150f;--ink2:#3b372d;--muted:#736c5d;--rule:#d6cebd;--rule2:#b9af99;--red:#a3241c;--red-ink:#fbf7f0;--navy:#1f3557;--navy-ink:#f7f4ee;--navy-text:#1f3557}
+.dark{--paper:#12110d;--sheet:#1c1a15;--ink:#ebe5d8;--ink2:#cfc8b8;--muted:#8f8776;--rule:#2d2a22;--rule2:#443f33;--red:#e0574b;--red-ink:#12110d;--navy:#2b4a78;--navy-ink:#f7f4ee;--navy-text:#9fb7da}
+a{color:var(--muted)}a:hover{color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:0}
+.m{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:11px;line-height:14px;letter-spacing:.1em;text-transform:uppercase;font-weight:500}
+.n{font-family:'Newsreader',Georgia,serif;font-weight:500}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:12px;line-height:20px}
+.el{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.d{position:relative;flex:none;display:block}
+.d svg{display:block;width:100%;height:100%;overflow:visible}
+.d.w{--bc:var(--red);--sc:var(--red);--fc:var(--red-ink)}.d.k{--bc:var(--navy-text);--sc:var(--navy-text);--fc:var(--paper)}.d.h{--bc:var(--sheet);--sc:var(--navy-text);--fc:var(--navy-text)}.d.z{--bc:var(--sheet);--sc:var(--muted);--fc:var(--muted)}
+.bd{fill:var(--bc);stroke:var(--sc);stroke-width:2;stroke-linejoin:round}.ft{fill:var(--fc)}.pp{fill:var(--bc)}.ln{fill:none;stroke:var(--sc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tip{fill:var(--sc)}.sig{fill:none;stroke:var(--sc);stroke-width:1.6;stroke-linecap:round;opacity:0}
+.bot *{transform-box:fill-box;transform-origin:50% 50%}.bot .arm{transform-origin:50% 14%}.bot .bar{transform-origin:50% 100%}
+.d.k .eye{animation:scan 1.1s ease-in-out infinite alternate}.d.k .bar{animation:eq .8s ease-in-out infinite}.d.k .b2{animation-delay:.2s}.d.k .b3{animation-delay:.45s}.d.k .arm{animation:tap .22s ease-in-out infinite alternate}.d.k .a2{animation-delay:.11s}.d.k .tip{animation:glow .9s ease-in-out infinite alternate}
+.d.k::after{content:"";position:absolute;inset:-.13em;border-radius:50%;border:2px solid transparent;border-top-color:var(--navy-text);border-right-color:var(--navy-text);animation:spin 1.1s linear infinite}.d.q::after{display:none}
+.d.w .bot{animation:hop .45s ease-in-out infinite alternate}.d.w .a2{animation:wave .3s ease-in-out infinite alternate}.d.w .tip{animation:blink .5s steps(1) infinite}.d.w .sig{animation:sig 1.2s linear infinite}.d.w .s2{animation-delay:.3s}
+.d.w::after{content:"?";position:absolute;left:-.5em;top:-.7em;display:flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50% 50% 12% 50%;background:var(--ink);color:var(--paper);font:600 .26em/1 'Inter',system-ui,sans-serif;animation:pop 1.2s ease-in-out infinite}
+.d.k::before{content:"";position:absolute;left:16%;top:4%;width:.07em;height:.07em;background:var(--navy-text);box-shadow:.3em .09em 0 var(--navy-text),.6em -.02em 0 var(--navy-text);animation:rise 1.3s linear infinite}
+.d.h .eye{animation:blink 1.4s steps(1) infinite}.d.h .tip{animation:glow .7s ease-in-out infinite alternate}.d.z .eye{transform:scaleY(.18)}
+.d.z::after{content:"z";position:absolute;right:.02em;top:-.06em;color:var(--muted);font:italic 500 .3em/1 'Newsreader',Georgia,serif;animation:zz 2.6s ease-in-out infinite}
+.qi{position:relative;display:flex;align-items:center;gap:12px;padding:10px 8px;background:none;color:var(--ink);text-align:left}
+.line{position:relative;display:flex;flex-direction:column;gap:8px}.line::before{content:"";position:absolute;left:37px;top:-8px;bottom:24px;border-left:2px dashed var(--red);opacity:.45}
+.desk{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:12px 6px 10px;background:none;color:var(--ink);text-align:center}
+.seat{position:relative;flex:none;width:132px;height:72px}.seat .d{position:absolute;left:14px;top:-6px}
+.top{position:absolute;z-index:1;left:0;right:0;top:50px;height:7px;background:var(--rule2)}.top::before,.top::after{content:"";position:absolute;top:7px;width:5px;height:13px;background:var(--rule2)}.top::before{left:10px}.top::after{right:10px}
+.mon{position:absolute;right:10px;top:16px;box-sizing:border-box;width:44px;height:30px;border:2px solid var(--rule2);background:var(--sheet)}.mon::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:4px;margin-left:-5px;background:var(--rule2)}
+.mon.on{border-color:var(--navy-text);background:var(--navy-text)}.mon i{position:absolute;bottom:5px;width:5px;height:15px;background:var(--paper);transform-origin:bottom;animation:eq .8s ease-in-out infinite}.mon i:nth-child(1){left:8px}.mon i:nth-child(2){left:17px;animation-delay:.2s}.mon i:nth-child(3){left:26px;animation-delay:.45s}
+.ghost{position:absolute;left:22px;top:2px;box-sizing:border-box;width:46px;height:46px;border:2px dashed var(--rule2);border-radius:50%}
+.tt{min-height:34px;font-size:13px;line-height:17px;font-weight:600}
+.kb{flex:none;padding:2px 6px;border:1px solid currentColor;font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:11px;line-height:14px;font-weight:500}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes zz{0%{transform:translate(0,.3em);opacity:0}30%{opacity:1}100%{transform:translate(.5em,-.9em);opacity:0}}
+@keyframes scan{from{transform:translateX(-1.6px)}to{transform:translateX(1.6px)}}
+@keyframes tap{to{transform:translateY(1.8px)}}
+@keyframes glow{from{opacity:.3}to{opacity:1}}
+@keyframes hop{to{transform:translateY(-2.5px)}}
+@keyframes wave{from{transform:rotate(-135deg)}to{transform:rotate(-175deg)}}
+@keyframes sig{0%{opacity:0}30%{opacity:1}70%,100%{opacity:0}}
+@keyframes boot{0%{opacity:.4}10%{opacity:1}16%{opacity:.55}24%,100%{opacity:1}}
+@keyframes pop{0%,100%{transform:scale(.72) rotate(-8deg)}50%{transform:scale(1.06) rotate(4deg)}}
+@keyframes rise{0%{transform:translateY(.1em);opacity:0}30%{opacity:1}100%{transform:translateY(-.3em);opacity:0}}
+.eq{display:flex;flex:none;gap:2px;align-items:flex-end;height:12px}
+.eq i{display:block;width:3px;height:12px;background:currentColor;transform-origin:bottom;animation:eq 1.1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.45s}
+.cur{display:inline-block;width:7px;height:13px;margin-left:3px;vertical-align:-2px;background:currentColor;animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.d::before,.d::after,.bot,.bot *,.mon i,.eq i,.cur{animation:none!important}}
+</style></head><body>
+
+<div class="" style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 24px; background: var(--navy); color: var(--navy-ink)">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="10.5" ry="6" stroke="#f7f4ee" stroke-width="1.5"></ellipse><circle cx="12" cy="12" r="3" fill="#f7f4ee"></circle><circle cx="20.5" cy="8.6" r="2.4" fill="#e0574b"></circle></svg>
+<h1 class="n" style="margin: 0; font-style: italic; font-size: 24px; line-height: 30px">Ground Control</h1>
+<div class="m" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-left: 12px">
+<span style="padding: 4px 8px; background: #f7f4ee; color: #a3241c">2 waiting on feedback</span>
+<span style="color: #f7f4ee">2 working</span>
+<span style="color: rgba(247,244,238,0.75)">2 not working</span>
+</div>
+<button type="button" style="display: flex; align-items: center; gap: 10px; margin-left: auto; height: 36px; padding: 0 14px; border: 0; background: #f7f4ee; color: #1f3557; font-size: 13px; font-weight: 600">Launch agent<span class="kb" aria-hidden="true">L</span></button>
+</header>
+
+<main style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding: 24px">
+
+<section aria-label="The office" style="flex: 999 1 600px; min-width: 0; display: flex; flex-wrap: wrap; background-color: var(--sheet); background-image: linear-gradient(var(--paper) 1px, transparent 1px), linear-gradient(90deg, var(--paper) 1px, transparent 1px); background-size: 44px 44px; border: 1px solid var(--rule)">
+
+<div style="flex: 0 0 256px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px 12px 16px 16px; border-right: 1px dashed var(--rule2)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 0 6px 6px">
+<svg aria-hidden="true" width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M3 39V3h24v36" stroke-width="2" style="stroke: var(--ink2)"></path><path d="M7 39V7l14 3v29" stroke-width="2" stroke-linejoin="round" style="stroke: var(--ink2); fill: var(--paper)"></path><circle cx="17.5" cy="24" r="1.7" style="fill: var(--red)"></circle><path d="M0 39h30" stroke-width="2" style="stroke: var(--ink2)"></path></svg>
+<div>
+<h2 class="n" style="margin: 0; font-style: italic; font-size: 22px; line-height: 24px">Your door</h2>
+<div class="m" style="margin-top: 2px; color: var(--red)">2 in line for feedback</div>
+</div>
+</div>
+
+<div class="line">
+<button type="button" class="qi" aria-label="First in line: Otto, Fix onboarding flicker, has a question, waiting 11 minutes" style="border: 1px solid var(--ink)">
+<span class="d w" aria-hidden="true" style="width: 56px; height: 56px; font-size: 56px"><svg viewBox="0 0 48 48"><g class="bot"><path class="sig s1" d="M26.2 .1A4.5 4.5 0 0 1 28.5 4"></path><path class="sig s2" d="M27.8 -2.5A7.5 7.5 0 0 1 31.5 4"></path><path class="ln" d="M24 9V5.5"></path><circle class="tip" cx="24" cy="4" r="2.4"></circle><rect class="bd arm a1" x="8" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd arm a2" x="35" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd" x="11" y="9" width="26" height="18" rx="4"></rect><circle class="ft eye" cx="19" cy="17" r="2.6"></circle><circle class="ft eye" cx="29" cy="17" r="2.6"></circle><rect class="ft" x="20" y="21.8" width="8" height="1.8" rx=".9"></rect><rect class="bd" x="15" y="29" width="18" height="14" rx="3"></rect><rect class="ft bar b1" x="19.2" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="33" width="2.4" height="6" rx=".6"></rect></g></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span class="m" style="color: var(--muted)">1 · Otto</span>
+<span style="font-size: 13px; line-height: 17px; font-weight: 600">Fix onboarding flicker</span>
+<span class="m" style="color: var(--red)">Question · 11 min</span>
+</span>
+</button>
+<button type="button" class="qi" aria-label="Second in line: Ada, Retire legacy sessions table, wants permission, waiting 4 minutes" style="border: 1px solid transparent">
+<span class="d w" aria-hidden="true" style="width: 56px; height: 56px; font-size: 56px"><svg viewBox="0 0 48 48"><g class="bot"><path class="sig s1" d="M36 4.5A4 4 0 0 1 38 8"></path><path class="sig s2" d="M37.5 1.9A7 7 0 0 1 41 8"></path><path class="ln" d="M17 14.5 14.5 9.5M31 14.5 33.5 9.5"></path><circle class="tip" cx="14" cy="8" r="2.2"></circle><circle class="tip" cx="34" cy="8" r="2.2"></circle><rect class="bd arm a1" x="7" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd arm a2" x="36" y="30" width="5" height="9.5" rx="2.5"></rect><path class="bd" d="M10 27a14 14 0 0 1 28 0z"></path><rect class="ft" x="15" y="18.5" width="18" height="5.6" rx="2.8"></rect><circle class="pp eye" cx="24" cy="21.3" r="1.8"></circle><rect class="bd" x="13" y="29" width="22" height="14" rx="5"></rect><rect class="ft bar b1" x="19.2" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="33" width="2.4" height="6" rx=".6"></rect></g></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span class="m" style="color: var(--muted)">3 · Ada</span>
+<span style="font-size: 13px; line-height: 17px; font-weight: 600">Retire legacy sessions table</span>
+<span class="m" style="color: var(--red)">Permission · 4 min</span>
+</span>
+</button>
+</div>
+<p class="mono" style="margin: 4px 0 0 8px; font-size: 11px; line-height: 16px; color: var(--muted)">Longest wait stands first. They walk back to their desk when you answer.</p>
+</div>
+
+<div style="flex: 1 1 320px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-left: 6px">
+<h2 class="n" style="margin: 0; font-style: italic; font-size: 22px; line-height: 24px">Desks</h2>
+<span class="m" style="color: var(--navy-text)">2 working</span>
+<span class="m" style="color: var(--ink2)">2 not working</span>
+<span class="m" style="color: var(--muted)">2 open</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 6px">
+
+<button type="button" class="desk" aria-label="Desk 1, Otto, away in line at your door" style="border: 1px solid var(--ink)">
+<span class="seat"><span class="ghost"></span><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">1 · Otto</span>
+<span class="tt" style="color: var(--muted)">Fix onboarding flicker</span>
+<span class="m" style="color: var(--red)">At your door</span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 2 is open" style="border: 1px dashed var(--rule2)">
+<span class="seat"><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">Desk 2</span>
+<span class="tt" style="color: var(--muted)">Open</span>
+<span class="m" style="color: var(--muted)">Launch an agent</span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 3, Ada, away in line at your door" style="border: 1px solid transparent">
+<span class="seat"><span class="ghost"></span><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">3 · Ada</span>
+<span class="tt" style="color: var(--muted)">Retire legacy sessions table</span>
+<span class="m" style="color: var(--red)">At your door</span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 4, Juno, Billing webhook tests, working 26 minutes" style="border: 1px solid transparent">
+<span class="seat"><span class="d k q" aria-hidden="true" style="width: 60px; height: 60px; font-size: 60px"><svg viewBox="0 0 48 48"><g class="bot"><path class="ln" d="M24 9 22 7.4 26 5.6 22 3.8"></path><circle class="tip" cx="22.4" cy="2.6" r="2"></circle><rect class="bd arm a1" x="10.5" y="29" width="4.4" height="11" rx="2.2"></rect><rect class="bd arm a2" x="33.1" y="29" width="4.4" height="11" rx="2.2"></rect><rect class="bd" x="14" y="9" width="20" height="18" rx="8"></rect><circle class="ft" cx="24" cy="18" r="5.4"></circle><circle class="pp eye" cx="24" cy="18" r="2.2"></circle><rect class="bd" x="16.5" y="28.5" width="15" height="11" rx="3"></rect><rect class="ft bar b1" x="19.6" y="31.5" width="2.2" height="5" rx=".6"></rect><rect class="ft bar b2" x="22.9" y="31.5" width="2.2" height="5" rx=".6"></rect><rect class="ft bar b3" x="26.2" y="31.5" width="2.2" height="5" rx=".6"></rect><circle class="bd" cx="24" cy="43" r="3.2"></circle></g></svg></span><span class="mon on"><i></i><i></i><i></i></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">4 · Juno</span>
+<span class="tt">Billing webhook tests</span>
+<span class="m" style="color: var(--navy-text)">Working 26 min</span>
+<span class="mono el" style="font-size: 11px; line-height: 15px; color: var(--muted)">write dispute.test.ts<i class="cur" aria-hidden="true"></i></span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 5, Silas, Compare PDF export libraries, working 9 minutes" style="border: 1px solid transparent">
+<span class="seat"><span class="d k q" aria-hidden="true" style="width: 60px; height: 60px; font-size: 60px"><svg viewBox="0 0 48 48"><g class="bot"><path class="ln" d="M14 12V7.5M34 12V7.5"></path><rect class="tip" x="11.8" y="3.2" width="4.4" height="4.4" rx="1"></rect><rect class="tip" x="31.8" y="3.2" width="4.4" height="4.4" rx="1"></rect><rect class="bd arm a1" x="7.5" y="29.5" width="5" height="9" rx="2.5"></rect><rect class="bd arm a2" x="35.5" y="29.5" width="5" height="9" rx="2.5"></rect><rect class="bd" x="6" y="12" width="36" height="14.5" rx="5"></rect><rect class="ft eye" x="13.5" y="16.2" width="6.2" height="5.4" rx="1.2"></rect><rect class="ft eye" x="28.3" y="16.2" width="6.2" height="5.4" rx="1.2"></rect><rect class="bd" x="14" y="28.5" width="20" height="12" rx="3"></rect><rect class="ft bar b1" x="19.2" y="31.5" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="31.5" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="31.5" width="2.4" height="6" rx=".6"></rect><path class="ln" d="M19 41.5v3M29 41.5v3"></path></g></svg></span><span class="mon on"><i></i><i></i><i></i></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">5 · Silas</span>
+<span class="tt">Compare PDF export libraries</span>
+<span class="m" style="color: var(--navy-text)">Working 9 min</span>
+<span class="mono el" style="font-size: 11px; line-height: 15px; color: var(--muted)">fetch puppeteer docs<i class="cur" aria-hidden="true"></i></span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 6, Wren, Review PR 214, not working, done at 10:12, needs your review" style="border: 1px solid transparent">
+<span class="seat"><span class="d z" aria-hidden="true" style="width: 60px; height: 60px; font-size: 60px"><svg viewBox="0 0 48 48"><g class="bot"><path class="ln" d="M24 8.5V5.5M19.5 3.2q4.5 4.6 9 0"></path><rect class="bd arm a1" x="10" y="32" width="4.6" height="9" rx="2.3"></rect><rect class="bd arm a2" x="33.4" y="32" width="4.6" height="9" rx="2.3"></rect><path class="bd" d="M24 8.5 36.5 14.5v10L24 30.5 11.5 24.5v-10z"></path><circle class="ft eye" cx="19.2" cy="19.5" r="2.5"></circle><circle class="ft eye" cx="28.8" cy="19.5" r="2.5"></circle><rect class="bd" x="16" y="31.5" width="16" height="11.5" rx="3"></rect><rect class="ft bar b1" x="19.2" y="34.5" width="2.4" height="5" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="34.5" width="2.4" height="5" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="34.5" width="2.4" height="5" rx=".6"></rect></g></svg></span><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">6 · Wren</span>
+<span class="tt">Review PR #214</span>
+<span class="m" style="color: var(--ink2)">Not working</span>
+<span class="mono el" style="font-size: 11px; line-height: 15px; color: var(--muted)">Done 10:12, review it</span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 7, Pax, Add CSV export to reports, not working, done at 9:58, closes with Jira ticket APP-231" style="border: 1px solid transparent">
+<span class="seat"><span class="d z" aria-hidden="true" style="width: 60px; height: 60px; font-size: 60px"><svg viewBox="0 0 48 48"><g class="bot"><path class="ln" d="M24 8V5.4"></path><path class="tip" d="M24 .8 27 5.4H21z"></path><rect class="bd" x="8.2" y="15" width="4" height="7.5" rx="1.6"></rect><rect class="bd" x="35.8" y="15" width="4" height="7.5" rx="1.6"></rect><rect class="bd arm a1" x="9.5" y="32" width="4.6" height="8.5" rx="2.3"></rect><rect class="bd arm a2" x="33.9" y="32" width="4.6" height="8.5" rx="2.3"></rect><circle class="bd" cx="24" cy="19" r="11.5"></circle><circle class="ft eye" cx="19.8" cy="18" r="2.4"></circle><circle class="ft eye" cx="28.2" cy="18" r="2.4"></circle><path d="M20.5 23.2q3.5 2.6 7 0" fill="none" stroke-width="1.6" stroke-linecap="round" style="stroke: var(--fc)"></path><ellipse class="bd" cx="24" cy="38" rx="9" ry="6.2"></ellipse><rect class="ft bar b1" x="20.2" y="35.6" width="2" height="4.6" rx=".6"></rect><rect class="ft bar b2" x="23.0" y="35.6" width="2" height="4.6" rx=".6"></rect><rect class="ft bar b3" x="25.8" y="35.6" width="2" height="4.6" rx=".6"></rect></g></svg></span><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">7 · Pax</span>
+<span class="tt">Add CSV export to reports</span>
+<span class="m" style="color: var(--ink2)">Not working</span>
+<span class="mono el" style="font-size: 11px; line-height: 15px; color: var(--muted)">Closes with APP-231</span>
+</button>
+
+<button type="button" class="desk" aria-label="Desk 8 is open" style="border: 1px dashed var(--rule2)">
+<span class="seat"><span class="mon"></span><span class="top"></span></span>
+<span class="m" style="color: var(--muted)">Desk 8</span>
+<span class="tt" style="color: var(--muted)">Open</span>
+<span class="m" style="color: var(--muted)">Launch an agent</span>
+</button>
+
+</div>
+</div>
+</section>
+
+<aside id="brief" aria-label="One on one" style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div class="m" style="color: var(--red)">Desk 1, waiting on feedback 11 min</div>
+<div style="display: flex; align-items: center; gap: 18px">
+<span class="d w" aria-hidden="true" style="width: 84px; height: 84px; font-size: 84px; margin: 8px 4px 0 10px"><svg viewBox="0 0 48 48"><g class="bot"><path class="sig s1" d="M26.2 .1A4.5 4.5 0 0 1 28.5 4"></path><path class="sig s2" d="M27.8 -2.5A7.5 7.5 0 0 1 31.5 4"></path><path class="ln" d="M24 9V5.5"></path><circle class="tip" cx="24" cy="4" r="2.4"></circle><rect class="bd arm a1" x="8" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd arm a2" x="35" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd" x="11" y="9" width="26" height="18" rx="4"></rect><circle class="ft eye" cx="19" cy="17" r="2.6"></circle><circle class="ft eye" cx="29" cy="17" r="2.6"></circle><rect class="ft" x="20" y="21.8" width="8" height="1.8" rx=".9"></rect><rect class="bd" x="15" y="29" width="18" height="14" rx="3"></rect><rect class="ft bar b1" x="19.2" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="33" width="2.4" height="6" rx=".6"></rect></g></svg></span>
+<div style="min-width: 0">
+<div class="n" style="font-style: italic; font-weight: 400; font-size: 20px; line-height: 24px; color: var(--ink2)">Otto</div>
+<h2 class="n" style="margin: 0; font-size: 32px; line-height: 36px">Fix onboarding flicker</h2>
+</div>
+</div>
+<div class="mono" style="color: var(--muted)">web, launched 9:20</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 class="m" style="margin: 0 0 2px; color: var(--muted)">Since you last looked, 32 min ago</h3>
+<div style="display: flex; gap: 12px; font-size: 14px; line-height: 20px"><span class="mono" style="flex: none; width: 40px; color: var(--muted)">9:44</span><span>I reproduced it. The profile loader renders twice on mount.</span></div>
+<div style="display: flex; gap: 12px; font-size: 14px; line-height: 20px"><span class="mono" style="flex: none; width: 40px; color: var(--muted)">9:58</span><span>I built two fixes on separate branches.</span></div>
+<div style="display: flex; gap: 12px; font-size: 14px; line-height: 20px"><span class="mono" style="flex: none; width: 40px; color: var(--muted)">10:04</span><span>Both pass the onboarding tests, so I came to ask.</span></div>
+</div>
+
+
+<section aria-label="Waiting on feedback" style="position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--sheet); border: 2px solid var(--red)">
+<span aria-hidden="true" style="position: absolute; left: 34px; top: -9px; width: 14px; height: 14px; background: var(--sheet); border-left: 2px solid var(--red); border-top: 2px solid var(--red); transform: rotate(45deg)"></span>
+<h3 class="m" style="margin: 0; color: var(--red)">Waiting on feedback: a question</h3>
+<p class="n" style="margin: 0; font-style: italic; font-weight: 400; font-size: 22px; line-height: 29px">Two fixes work. Do you want the quick patch today, or the proper refactor?</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 0; background: var(--red); color: var(--red-ink); text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 600">Quick patch<span class="kb" aria-hidden="true">A</span></span>
+<span style="font-size: 13px; line-height: 19px">6 lines. Ships today.</span>
+</button>
+<button type="button" style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--rule2); background: transparent; color: var(--ink); text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 600">Proper refactor<span class="kb" aria-hidden="true">B</span></span>
+<span style="font-size: 13px; line-height: 19px; color: var(--ink2)">About 140 lines. Removes the cause.</span>
+</button>
+</div>
+<button type="button" style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; border: 1px solid var(--rule2); background: transparent; color: var(--ink); font-size: 14px; font-weight: 500">Tell Otto something else<span class="kb" aria-hidden="true">R</span></button>
+</section>
+
+
+
+
+
+
+<button type="button" style="display: flex; align-items: center; gap: 16px; padding: 14px 14px 12px; border: 1px dashed var(--rule2); background: transparent; color: var(--ink); text-align: left">
+<span class="d w" aria-hidden="true" style="width: 40px; height: 40px; font-size: 40px"><svg viewBox="0 0 48 48"><g class="bot"><path class="sig s1" d="M36 4.5A4 4 0 0 1 38 8"></path><path class="sig s2" d="M37.5 1.9A7 7 0 0 1 41 8"></path><path class="ln" d="M17 14.5 14.5 9.5M31 14.5 33.5 9.5"></path><circle class="tip" cx="14" cy="8" r="2.2"></circle><circle class="tip" cx="34" cy="8" r="2.2"></circle><rect class="bd arm a1" x="7" y="30" width="5" height="9.5" rx="2.5"></rect><rect class="bd arm a2" x="36" y="30" width="5" height="9.5" rx="2.5"></rect><path class="bd" d="M10 27a14 14 0 0 1 28 0z"></path><rect class="ft" x="15" y="18.5" width="18" height="5.6" rx="2.8"></rect><circle class="pp eye" cx="24" cy="21.3" r="1.8"></circle><rect class="bd" x="13" y="29" width="22" height="14" rx="5"></rect><rect class="ft bar b1" x="19.2" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b2" x="22.8" y="33" width="2.4" height="6" rx=".6"></rect><rect class="ft bar b3" x="26.4" y="33" width="2.4" height="6" rx=".6"></rect></g></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span class="m" style="color: var(--red)">Next in line: Ada, waiting 4 min</span>
+<span class="el" style="font-size: 14px; line-height: 20px; font-weight: 600">Retire legacy sessions table</span>
+</span>
+<span class="kb" aria-hidden="true">N</span>
+</button>
+
+</aside>
+</main>
+</div>
+</body></html>
