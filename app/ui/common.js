@@ -98,6 +98,42 @@
     return notes.length ? notes[notes.length - 1].text : '';
   };
 
+  // The project an agent works in. Agents are grouped by it, and each
+  // project wears one colour everywhere, so it is clear at a glance which
+  // repository an agent is in.
+  GC.repo = function (agent) {
+    return agent.repo || { root: agent.cwd, name: agent.project, color: null, order: null };
+  };
+  GC.repoClass = function (repo) { return repo.color == null ? 'cx' : 'c' + (Number(repo.color) % 6); };
+  GC.repoTag = function (agent, extra) {
+    var repo = GC.repo(agent);
+    return '<span class="pj ' + GC.repoClass(repo) + (extra ? ' ' + extra : '') + '" title="Project: ' + GC.esc(repo.name) + '">' + GC.esc(repo.name) + '</span>';
+  };
+  // Agents by project. Projects keep the order they were first seen in, so
+  // each one stays in the same place.
+  GC.byRepo = function (agents) {
+    var groups = [], at = {};
+    agents.forEach(function (agent) {
+      var repo = GC.repo(agent);
+      if (at[repo.root] == null) { at[repo.root] = groups.length; groups.push({ repo: repo, agents: [] }); }
+      groups[at[repo.root]].agents.push(agent);
+    });
+    var rank = function (g) { return g.repo.order == null ? 1e9 : g.repo.order; };
+    return groups.sort(function (a, b) { return rank(a) - rank(b) || (a.repo.name < b.repo.name ? -1 : a.repo.name > b.repo.name ? 1 : 0); });
+  };
+  // Draws one section per project into `container`, then the agents inside
+  // each. A section is only rebuilt when the project itself changes, so the
+  // cards in it keep their animations.
+  GC.patchGroups = function (container, groups, shell, items, empty) {
+    var outer = groups.map(function (g) { return { key: 'g:' + g.repo.root, html: shell(g) }; });
+    if (!outer.length && empty) outer.push({ key: 'empty', html: empty });
+    GC.patch(container, outer);
+    groups.forEach(function (g, i) {
+      var inner = container.children[i] && container.children[i].querySelector('[data-rows]');
+      if (inner) GC.patch(inner, items(g));
+    });
+  };
+
   GC.kindLabel = function (ask) {
     return ask.kind === 'permission' ? 'Permission' : 'Question';
   };

@@ -5,8 +5,11 @@
   if (window.__TAURI__) return;
   var now = Date.now() / 1000;
   var ago = function (minutes) { return now - minutes * 60; };
+  var REPOS = { web: ['Storefront web', 0], docs: ['Help centre', 1], api: ['Billing API', 2], mobile: ['Mobile app', 3] };
   var agent = function (o) {
+    var repo = REPOS[o.project] || [o.project, null];
     return Object.assign({
+      repo: { root: '/code/' + o.project, name: repo[0], color: repo[1], order: repo[1] },
       title_source: 'model', cwd: '/code/' + o.project, surface: 'VS Code', launched: ago(60), action: '',
       tickets: [], tool_calls: 12, files: [], last_event: now, last_looked: ago(30), first_prompt: '', last_message: '', requests: [],
       actions: [{ ts: ago(3), text: 'read stripe.ts' }, { ts: ago(2), text: 'run the webhook tests' }, { ts: ago(1), text: 'write dispute.test.ts' }],

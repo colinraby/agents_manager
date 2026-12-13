@@ -25,7 +25,7 @@ Read these before changing anything:
 | Path | What it is |
 | --- | --- |
 | `crates/gc-core` | The engine: hook events in, an office of agents out. No windows, no network, no clock. |
-| `crates/gc-runtime` | What the engine needs from the machine: logs, the roll call, Haiku wording, Jira (read-only), recurring tasks, opening VS Code. |
+| `crates/gc-runtime` | What the engine needs from the machine: logs, the roll call, Haiku wording, Jira (read-only), recurring tasks, which repository a folder is in, opening VS Code. |
 | `crates/gc-cli` | `gc`, the office in a terminal. Proves the engine against live sessions and replays logs. |
 | `app/src-tauri` | The app shell: menu bar item, windows, the background loops, the commands the interface calls. |
 | `app/ui` | The interface: plain HTML, CSS and JavaScript, no build step. `mock.js` lets the pages open in a browser with sample data. |
@@ -36,7 +36,7 @@ Read these before changing anything:
 
 ## How a fact reaches the screen
 
-Everything the app knows is a line in a log under `~/.ground-control`: hook events in `capture/`, and app records (close-outs, renames, ticket links, Haiku wording, Jira status) in `app-events.jsonl`. `Office::apply` replays them. The app never keeps state the logs cannot rebuild, so add a new kind of fact as a new record, not as a field set from the side.
+Everything the app knows is a line in a log under `~/.ground-control`: hook events in `capture/`, and app records (close-outs, renames, ticket links, Haiku wording, Jira status, which project a folder belongs to) in `app-events.jsonl`. `Office::apply` replays them. The app never keeps state the logs cannot rebuild, so add a new kind of fact as a new record, not as a field set from the side.
 
 ## Interface rules
 

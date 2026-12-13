@@ -83,3 +83,23 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 /* Desks keep their size however few there are. */
 .office-body .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .step{font-family:var(--mono);font-size:12px;line-height:20px;color:var(--ink2)}
+
+/* Projects. Each repository wears one colour, on a tab above its agents and
+   on a tag wherever an agent stands away from them. Red and navy stay
+   reserved for waiting and working. */
+.c0{--pj:var(--pj0)}.c1{--pj:var(--pj1)}.c2{--pj:var(--pj2)}.c3{--pj:var(--pj3)}.c4{--pj:var(--pj4)}.c5{--pj:var(--pj5)}.cx{--pj:var(--muted)}
+.pj{flex:none;display:inline-block;max-width:100%;padding:1px 6px;background:var(--pj);color:var(--pj-ink);font-family:var(--mono);font-size:10px;line-height:15px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj.tab{align-self:flex-start;max-width:80%;padding:3px 9px 2px;font-size:10.5px;line-height:15px}
+.pj-line{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;min-width:0}
+.pj-line.nowrap{flex-wrap:nowrap}
+.pj-line.nowrap .pj{max-width:48%}
+.pg{display:flex;flex-direction:column}
+.pg .pop-list{border-color:var(--rule);border-top:2px solid var(--pj)}
+/* Rooms sit side by side, each as wide as its desks, and wrap when the window is narrow. */
+.rooms{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px 14px}
+.room{flex:0 1 auto;display:flex;flex-direction:column;min-width:0;max-width:100%}
+.room-h{display:flex;align-items:flex-end;gap:10px;min-height:20px}
+.office-body .room .grid{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:2px solid var(--pj)}
+.room .desk{width:150px}
+.room-rn{font-family:var(--mono);font-size:11px;line-height:18px;color:var(--muted)}
+.room-h .field{height:24px;width:min(260px,100%);margin-bottom:2px}

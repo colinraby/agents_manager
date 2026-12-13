@@ -51,6 +51,17 @@ pub enum AppAction {
     },
     UnlinkTicket { session_id: String, key: String },
     Looked { session_id: String },
+    /// The project a folder belongs to, as the app found it on disk: the
+    /// repository the folder is in, a name for it, and its colour.
+    Repo {
+        cwd: String,
+        root: String,
+        name: String,
+        #[serde(default)]
+        color: u32,
+    },
+    /// The person's own name for a project.
+    NameRepo { root: String, name: String },
     /// The Jira projects that exist. Once known, only keys from these
     /// projects count as tickets.
     Projects { keys: Vec<String> },

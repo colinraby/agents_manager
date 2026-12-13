@@ -134,7 +134,7 @@ fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> St
             agent.desk,
             fit(&agent.name, 6),
             fit(&agent.title, 40),
-            fit(&agent.project, 16),
+            fit(office.repo_of(&agent.cwd).map_or(agent.project.as_str(), |repo| repo.name.as_str()), 16),
             state,
             tickets(agent)
         ));

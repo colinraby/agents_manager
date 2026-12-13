@@ -71,6 +71,16 @@ fn rename_agent(session_id: String, title: String) -> Result<(), String> {
     record(json!({ "kind": "rename", "session_id": session_id, "title": title }))
 }
 
+/// The person's own name for a project, shown wherever its agents are.
+#[tauri::command]
+fn rename_project(root: String, name: String) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty() || root.is_empty() {
+        return Err("A project needs a name.".to_string());
+    }
+    record(json!({ "kind": "name_repo", "root": root, "name": name }))
+}
+
 #[tauri::command]
 fn link_ticket(session_id: String, key: String) -> Result<(), String> {
     let key = key.trim().to_uppercase();
@@ -432,6 +442,8 @@ fn engine(app: AppHandle, shared: SharedState) {
     let mut settings = load_settings(&home);
     let mut settings_read = Instant::now();
 
+    let mut repos = gc_runtime::repos::Recorder::default();
+
     let mut published = String::new();
     let mut published_dark = None;
 
@@ -439,6 +451,9 @@ fn engine(app: AppHandle, shared: SharedState) {
         for record in tail.poll(&home) {
             office.apply(&record);
         }
+
+        // Which project each agent works in, looked up once per folder.
+        repos.record_new(&home, &office);
 
         // The roll call starts a process, so it runs on its own thread.
         if !roll_running && now() - last_roll > ROLL_CALL_EVERY {
@@ -570,6 +585,7 @@ fn main() {
             get_snapshot,
             close_out,
             rename_agent,
+            rename_project,
             link_ticket,
             unlink_ticket,
             looked,

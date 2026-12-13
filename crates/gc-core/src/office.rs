@@ -181,6 +181,19 @@ pub struct Counts {
     pub not_working: usize,
 }
 
+/// A project agents work in: one repository, or a plain folder. Several
+/// agents can share one, and a worktree counts as its repository.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Repo {
+    /// The repository's top folder. This is the project's identity.
+    pub root: String,
+    pub name: String,
+    /// Which of the project colours it wears. The surfaces own the palette.
+    pub color: u32,
+    /// True once the person has typed a name. Their name is never replaced.
+    pub named: bool,
+}
+
 #[derive(Debug, Default, Serialize)]
 pub struct Office {
     /// Agents on the floor, by desk number. A desk number is an agent's
@@ -192,6 +205,11 @@ pub struct Office {
     pub tickets: BTreeMap<String, Ticket>,
     /// The Jira projects that exist, once known.
     pub projects: Option<Vec<String>>,
+    /// The projects seen so far, in the order they first appeared. The
+    /// order is kept so a project stays in the same place on every surface.
+    pub repos: Vec<Repo>,
+    /// Which project each working folder belongs to, by its root.
+    pub folders: BTreeMap<String, String>,
 }
 
 fn is_in_projects(ticket: &str, projects: &[String]) -> bool {
@@ -199,6 +217,12 @@ fn is_in_projects(ticket: &str, projects: &[String]) -> bool {
 }
 
 impl Office {
+    /// The project a working folder belongs to, once the app has looked.
+    pub fn repo_of(&self, cwd: &str) -> Option<&Repo> {
+        let root = self.folders.get(cwd)?;
+        self.repos.iter().find(|repo| repo.root == *root)
+    }
+
     /// True when the agent has tickets and Jira says every one is done.
     pub fn tickets_done(&self, agent: &Agent) -> bool {
         !agent.tickets.is_empty()
@@ -414,6 +438,19 @@ impl Office {
                     if !agent.unlinked.contains(key) {
                         agent.unlinked.push(key.clone());
                     }
+                }
+            }
+            AppAction::Repo { cwd, root, name, color } => {
+                self.folders.insert(cwd.clone(), root.clone());
+                if !self.repos.iter().any(|repo| repo.root == *root) {
+                    self.repos.push(Repo { root: root.clone(), name: clip(name, 40), color: *color, named: false });
+                }
+            }
+            AppAction::NameRepo { root, name } => {
+                let name = clip(name, 40);
+                if let Some(repo) = self.repos.iter_mut().find(|repo| repo.root == *root).filter(|_| !name.is_empty()) {
+                    repo.name = name;
+                    repo.named = true;
                 }
             }
             AppAction::Projects { keys } => {
