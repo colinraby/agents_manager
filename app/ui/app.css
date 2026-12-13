@@ -70,3 +70,12 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px}
 .err{color:var(--red);min-height:19px}
 .sheet .btn:disabled{opacity:.5;cursor:default}
+
+/* The walk: an agent arriving at the door comes from the desks, and one
+   returning to its desk comes from the door. Brief, so the move is legible. */
+@keyframes walk-from-desks{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
+@keyframes walk-from-door{from{transform:translateX(-56px);opacity:0}to{transform:none;opacity:1}}
+.qi.enter{animation:walk-from-desks .5s ease-out}
+.desk.enter .seat .d{animation:walk-from-door .5s ease-out}
+.pop-x.enter,.pop-c.enter{animation:walk-from-desks .35s ease-out}
+@media (prefers-reduced-motion:reduce){.enter,.enter *{animation:none!important}}

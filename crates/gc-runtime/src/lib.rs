@@ -85,6 +85,29 @@ fn log_files(home: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// How many daily capture files are kept on disk.
+const KEEP_CAPTURE_DAYS: usize = 14;
+
+/// Deletes capture files older than the last two weeks. They hold prompts
+/// and file contents, so they are not kept longer than they are useful.
+pub fn prune_captures(home: &Path) {
+    let mut files: Vec<PathBuf> = fs::read_dir(home.join("capture"))
+        .map(|dir| {
+            dir.filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|p| {
+                    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                    name.starts_with("events-") && name.ends_with(".jsonl")
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    let extra = files.len().saturating_sub(KEEP_CAPTURE_DAYS);
+    for old in files.into_iter().take(extra) {
+        let _ = fs::remove_file(old);
+    }
+}
+
 pub fn read_lines(path: &Path, into: &mut Vec<Record>) {
     if let Ok(text) = fs::read_to_string(path) {
         into.extend(text.lines().filter_map(Record::parse));

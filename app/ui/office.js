@@ -12,6 +12,7 @@
   var editing = null;       // 'title' or 'ticket' while an inline field is open
   var showBackRoom = false;
   var briefHtml = '';
+  var seenDesk = {};        // per desk: who was there and in what state, last draw
 
   var LOGO = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="10.5" ry="6" stroke="#f7f4ee" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="#f7f4ee"/><circle cx="20.5" cy="8.6" r="2.4" fill="#e0574b"/></svg>';
   var DOOR = '<svg aria-hidden="true" width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M3 39V3h24v36" stroke-width="2" style="stroke:var(--ink2)"/><path d="M7 39V7l14 3v29" stroke-width="2" stroke-linejoin="round" style="stroke:var(--ink2);fill:var(--paper)"/><circle cx="17.5" cy="24" r="1.7" style="fill:var(--red)"/><path d="M0 39h30" stroke-width="2" style="stroke:var(--ink2)"/></svg>';
@@ -179,6 +180,7 @@
     } else if (!snapshot.roll_call) {
       html += '<p class="mono back">Claude Code’s session list is unavailable, so the back room is not shown.</p>';
     }
+    html += '<p class="mono back" id="login-line"></p>';
     if (snapshot.closed.length) {
       html += '<p class="mono back">Closed today: ' + snapshot.closed.slice(0, 5).map(function (c) {
         return esc(c.agent.name) + ', ' + esc(c.agent.title) + ' (' + GC.clock(c.closed_at) + ')';
@@ -214,7 +216,11 @@
     var cards = [];
     for (var desk = 1; desk <= lastDesk; desk++) {
       var a = byDesk[desk];
-      cards.push({ key: desk + ':' + (a ? a.session_id + ':' + a.state.kind + (a.session_id === selected ? ':on' : '') : 'open'), html: deskCard(desk, a) });
+      var key = desk + ':' + (a ? a.session_id + ':' + a.state.kind : 'open');
+      // A robot walks in when it comes back from the door or wakes up, not
+      // when its desk is merely selected.
+      cards.push({ key: key + (a && a.session_id === selected ? ':on' : ''), html: deskCard(desk, a), walk: !!a && a.state.kind === 'working' && seenDesk[desk] !== key });
+      seenDesk[desk] = key;
     }
     GC.patch(document.getElementById('grid'), cards);
     document.getElementById('desks-h').innerHTML = '<span class="n ih">Desks</span>' +
@@ -236,7 +242,21 @@
     }
     GC.fillActions(snapshot.desks);
     GC.tick();
+    drawLoginLine();
   }
+
+  // ---- Opens at login ----
+  var opensAtLogin = null;
+  function drawLoginLine() {
+    var line = document.getElementById('login-line');
+    if (!line || opensAtLogin === null) return;
+    line.innerHTML = 'Ground Control ' + (opensAtLogin ? 'opens when you log in. ' : 'does not open when you log in. ') +
+      '<button type="button" class="link" data-do="login:' + (opensAtLogin ? 'off' : 'on') + '">' + (opensAtLogin ? 'Turn off' : 'Turn on') + '</button>';
+  }
+  GC.actions.login = function (want) {
+    GC.invoke('set_opens_at_login', { enabled: want === 'on' }).then(function (now) { opensAtLogin = !!now; drawLoginLine(); });
+  };
+  if (window.__TAURI__) GC.invoke('opens_at_login').then(function (now) { opensAtLogin = !!now; drawLoginLine(); });
 
   // ---- Calendar: recurring tasks ----
   var removing = null; // id of a task whose Remove was pressed once

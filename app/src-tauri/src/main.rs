@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const POPOUT: &str = "popout";
@@ -244,6 +245,21 @@ fn open_ticket(key: String) -> Result<(), String> {
     std::process::Command::new("/usr/bin/open").arg(jira.browse_url(&key)).status().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Whether Ground Control starts when the person logs in. Off until they
+/// turn it on.
+#[tauri::command]
+fn opens_at_login(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_opens_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    let launcher = app.autolaunch();
+    let result = if enabled { launcher.enable() } else { launcher.disable() };
+    result.map_err(|e| e.to_string())?;
+    Ok(launcher.is_enabled().unwrap_or(enabled))
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -394,6 +410,7 @@ fn write_status(home: &std::path::Path, office: &Office) {
 /// missing wording, and tell the surfaces when anything changed.
 fn engine(app: AppHandle, shared: SharedState) {
     let home = home_dir();
+    gc_runtime::prune_captures(&home);
     let mut tail = LogTail::default();
     let mut office = Office::new();
     let mut live: Option<HashMap<String, Live>> = None;
@@ -556,6 +573,8 @@ fn main() {
             run_recurring,
             remove_recurring,
             open_ticket,
+            opens_at_login,
+            set_opens_at_login,
             quit
         ])
         .setup(move |app| {
@@ -583,6 +602,8 @@ fn main() {
                     }
                 })
                 .build(app)?;
+
+            app.handle().plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))?;
 
             // Control-Option-G opens the popout from anywhere. If another app
             // already owns that shortcut, the menu bar item still works.
