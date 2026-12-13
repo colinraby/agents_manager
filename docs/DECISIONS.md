@@ -32,6 +32,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **Only sessions that work get a desk.** A session takes a desk the first time it does something while the app is running. Open but idle sessions stay in a back room.
 
+**Projects.** It must be easy to tell which project, meaning which repository, each agent works in, and several agents can work in one repository at once. Built and not yet confirmed: agents are grouped under a tab per project, each project wears its own colour everywhere, a worktree or subfolder counts as its repository, and the owner can rename a project. Red and navy stay reserved for waiting and working.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.

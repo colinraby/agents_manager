@@ -414,3 +414,29 @@ fn recent_actions_are_kept_for_the_briefing() {
     let actions: Vec<&str> = o.desks[&1].actions.iter().map(|a| a.text.as_str()).collect();
     assert_eq!(actions, vec!["read stripe.ts", "write dispute.test.ts"]);
 }
+
+#[test]
+fn agents_in_one_repository_share_a_project_and_the_person_can_name_it() {
+    let mut records = vec![
+        prompt(1.0, "s1", "Fix onboarding flicker"),
+        prompt(2.0, "s2", "Add CSV export to reports"),
+        // Two folders of one repository: its top folder and a worktree.
+        app(3.0, json!({ "kind": "repo", "cwd": "/Users/sam/code/web", "root": "/Users/sam/code/web", "name": "web app", "color": 0 })),
+        app(4.0, json!({ "kind": "repo", "cwd": "/Users/sam/code/web-fix", "root": "/Users/sam/code/web", "name": "ignored", "color": 3 })),
+        app(5.0, json!({ "kind": "repo", "cwd": "/Users/sam/code/api", "root": "/Users/sam/code/api", "name": "api", "color": 1 })),
+    ];
+    let o = office(&records);
+    assert_eq!(o.repos.len(), 2, "a second folder of a known repository adds no project");
+    let shared = o.repo_of(&o.desks[&1].cwd).expect("the first agent's project");
+    assert_eq!(o.repo_of(&o.desks[&2].cwd), Some(shared), "both agents work in the same project");
+    assert_eq!((shared.name.as_str(), shared.color, shared.named), ("web app", 0, false));
+    assert_eq!(o.repo_of("/Users/sam/code/web-fix").map(|r| r.root.as_str()), Some("/Users/sam/code/web"));
+    assert!(o.repo_of("/Users/sam/code/unknown").is_none());
+
+    records.push(app(6.0, json!({ "kind": "name_repo", "root": "/Users/sam/code/web", "name": "  Storefront  " })));
+    records.push(app(7.0, json!({ "kind": "name_repo", "root": "/Users/sam/code/web", "name": "   " })));
+    let o = office(&records);
+    let repo = &o.repos[0];
+    assert_eq!((repo.name.as_str(), repo.color, repo.named), ("Storefront", 0, true), "an empty name changes nothing");
+    assert_eq!(o.repos[1].name, "api", "projects keep the order they first appeared in");
+}

@@ -4,6 +4,7 @@
 
 pub mod jira;
 pub mod recurring;
+pub mod repos;
 pub mod wording;
 
 use gc_core::{Agent, Office, Record};
@@ -346,6 +347,17 @@ pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64)
             .map(|agent| {
                 let mut value = serde_json::to_value(agent).unwrap_or(Value::Null);
                 value["tickets_done"] = json!(office.tickets_done(agent));
+                // The project the agent works in. Until the app has looked
+                // the folder up, the folder's own name stands in.
+                value["repo"] = match office.repo_of(&agent.cwd) {
+                    Some(repo) => json!({
+                        "root": repo.root,
+                        "name": repo.name,
+                        "color": repo.color % repos::COLORS,
+                        "order": office.repos.iter().position(|r| r.root == repo.root),
+                    }),
+                    None => json!({ "root": agent.cwd, "name": agent.project, "color": Value::Null, "order": Value::Null }),
+                };
                 value
             })
             .collect::<Vec<_>>(),

@@ -8,7 +8,8 @@
   var last = null;
   var selected = null;      // session id of the agent in the briefing
   var notesFrom = {};       // per agent: show notes newer than this
-  var editing = null;       // 'title' or 'ticket' while an inline field is open
+  var editing = null;       // 'title', 'ticket' or 'repo' while an inline field is open
+  var editingRepo = null;   // the project being renamed, by its root
   var showBackRoom = false;
   var briefHtml = '';
   var seenDesk = {};        // per desk: who was there and in what state, last draw
@@ -22,7 +23,7 @@
     '<main class="app-main"><section class="office" aria-label="The office">' +
       '<div class="door"><div class="door-h">' + DOOR + '<div><div class="n ih">Your door</div><div class="m" id="door-count" style="margin-top:2px"></div></div></div>' +
         '<div class="line" id="line"></div><p class="mono door-note" id="door-note"></p></div>' +
-      '<div class="desks"><div class="desks-h" id="desks-h"></div><div class="grid" id="grid"></div><div id="below"></div></div>' +
+      '<div class="desks"><div class="desks-h" id="desks-h"></div><div class="rooms" id="rooms"></div><div id="below"></div></div>' +
       '<div class="calendar"><div class="desks-h"><span class="n ih">Calendar</span><span class="m mu" id="cal-count"></span></div>' +
         '<div class="calwall" id="calwall"></div></div>' +
     '</section><aside class="brief" id="brief" aria-label="One on one"></aside></main><div id="sheet"></div>';
@@ -48,7 +49,7 @@
   function doorItem(a) {
     var ask = a.state.ask;
     return '<button type="button" class="qi' + (a.session_id === selected ? ' on' : '') + '" data-do="select:' + esc(a.session_id) + '">' +
-      GC.bot(a.robot, 'w', 56) + '<span class="qi-t"><span class="m mu">' + a.desk + ' · ' + esc(a.name) + '</span>' +
+      GC.bot(a.robot, 'w', 56) + '<span class="qi-t"><span class="pj-line">' + GC.repoTag(a) + '<span class="m mu">' + a.desk + ' · ' + esc(a.name) + '</span></span>' +
       '<span class="b13">' + esc(a.title) + '</span>' +
       '<span class="m" style="color:var(--red)" data-pre="' + GC.kindLabel(ask) + ' · " data-since="' + a.since + '"></span></span></button>';
   }
@@ -71,6 +72,25 @@
       '<span class="tt">' + esc(a.title) + '</span><span class="m" style="color:var(--ink2)">Not working</span>' +
       '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) +
       (a.tickets_done ? ', all tickets done' : ', review it') + '</span></button>';
+  }
+
+  // Where in the project the agent is, when it is not at the top: a
+  // subfolder or a worktree. It tells two agents in one repository apart.
+  function folderNote(a) {
+    var root = GC.repo(a).root, cwd = (a.cwd || '').replace(/\/+$/, '');
+    if (!cwd || cwd === root) return '';
+    var inside = cwd.indexOf(root + '/') === 0 ? cwd.slice(root.length + 1) : cwd.split('/').pop();
+    return 'in ' + inside + ', ';
+  }
+
+  // A project's room on the office floor: its tab, then its desks.
+  function room(g) {
+    var root = esc(g.repo.root);
+    var tab = editing === 'repo' && editingRepo === g.repo.root
+      ? '<input class="field" id="repo-input" value="' + esc(g.repo.name) + '" maxlength="40" aria-label="Project name">'
+      : '<span class="pj tab" title="' + root + '">' + esc(g.repo.name) + '</span>' +
+        '<button type="button" class="link room-rn" data-do="repo:' + root + '">Rename</button>';
+    return '<section class="room ' + GC.repoClass(g.repo) + '"><div class="room-h">' + tab + '</div><div class="grid" data-rows></div></section>';
   }
 
   function notesBlock(a) {
@@ -145,8 +165,8 @@
     var html = '<div class="brief-h"><div class="m" style="color:' + tone + '">' + head + '</div>' +
       '<div class="brief-who">' + GC.bot(a.robot, robot, 84, 'margin:8px 4px 0 10px') +
       '<div style="min-width:0;flex:1"><div class="n brief-name">' + esc(a.name) + '</div>' + title + '</div></div>' +
-      '<div class="mono mu">' + esc(a.project) + ', ' + esc(GC.where(a)) + ', launched ' + GC.clock(a.launched) +
-      (editing === 'title' ? '' : ' · <button type="button" class="link" data-do="edit:title">Rename</button>') + '</div>' +
+      '<div class="mono mu pj-line">' + GC.repoTag(a) + '<span>' + esc(folderNote(a)) + esc(GC.where(a)) + ', launched ' + GC.clock(a.launched) +
+      (editing === 'title' ? '' : ' · <button type="button" class="link" data-do="edit:title">Rename</button>') + '</span></div>' +
       ticketsLine(a) + '</div>' + notesBlock(a) + stateCard(a) + '<div class="log" id="steps"></div>';
     var next = snapshot.door.filter(function (id) { return id !== selected; })[0];
     if (next && byId[next]) {
@@ -209,16 +229,19 @@
 
     // Only desks with an agent are drawn. A new desk appears when an agent
     // first works, and goes when the agent leaves.
-    var cards = snapshot.desks.map(function (a) {
-      var key = a.desk + ':' + a.session_id + ':' + a.state.kind;
-      // A robot walks in when it comes back from the door or wakes up, not
-      // when its desk is merely selected.
-      var card = { key: key + (a.session_id === selected ? ':on' : ''), html: deskCard(a.desk, a), walk: a.state.kind === 'working' && seenDesk[a.desk] !== key };
-      seenDesk[a.desk] = key;
-      return card;
-    });
-    if (!cards.length) cards.push({ key: 'empty', html: '<p class="mono back">No agents yet. One takes a desk here the first time it works.</p>' });
-    GC.patch(document.getElementById('grid'), cards);
+    // Desks are grouped into one room per project.
+    GC.patchGroups(document.getElementById('rooms'), GC.byRepo(snapshot.desks), room, function (g) {
+      return g.agents.map(function (a) {
+        var key = a.desk + ':' + a.session_id + ':' + a.state.kind;
+        // A robot walks in when it comes back from the door or wakes up, not
+        // when its desk is merely selected.
+        var card = { key: key + (a.session_id === selected ? ':on' : ''), html: deskCard(a.desk, a), walk: a.state.kind === 'working' && seenDesk[a.desk] !== key };
+        seenDesk[a.desk] = key;
+        return card;
+      });
+    }, '<p class="mono back">No agents yet. One takes a desk here the first time it works.</p>');
+    var naming = document.getElementById('repo-input');
+    if (naming && !naming.__ready) { naming.__ready = true; naming.focus(); naming.select(); }
     document.getElementById('desks-h').innerHTML = '<span class="n ih">Desks</span>' +
       '<span class="m" style="color:var(--navy-text)">' + c.working + ' working</span>' +
       '<span class="m" style="color:var(--ink2)">' + c.not_working + ' not working</span>';
@@ -401,12 +424,21 @@
   GC.actions.open = function (sessionId) { GC.invoke('open_agent', { sessionId: sessionId }); };
   GC.actions.close = function (sessionId) { GC.invoke('close_out', { sessionId: sessionId }); };
   GC.actions.edit = function (what) { editing = what; rerender(); };
+  GC.actions.repo = function (root) { editing = 'repo'; editingRepo = root; rerender(); };
   GC.actions.unlink = function (key) { if (selected) GC.invoke('unlink_ticket', { sessionId: selected, key: key }); };
   GC.actions.backroom = function () { showBackRoom = !showBackRoom; rerender(); };
 
   document.addEventListener('keydown', function (event) {
     var field = event.target;
     if (event.key === 'Escape' && document.getElementById('launch-form')) { document.getElementById('sheet').innerHTML = ''; return; }
+    if (field.id === 'repo-input') {
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      var name = field.value.trim();
+      if (event.key === 'Enter' && name && editingRepo) GC.invoke('rename_project', { root: editingRepo, name: name });
+      editing = null; editingRepo = null;
+      rerender();
+      return;
+    }
     if (field.id !== 'title-input' && field.id !== 'ticket-input') return;
     if (event.key === 'Escape') { editing = null; rerender(); return; }
     if (event.key !== 'Enter') return;
