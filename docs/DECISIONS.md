@@ -1,0 +1,39 @@
+# Decisions
+
+Decisions made by the owner. Newest first. Each one is a requirement until a later entry replaces it.
+
+## 2026-12-13
+
+**Approved to build.** Work through the plan's stages and check in only when something is needed.
+
+**When an agent leaves its desk.** An agent leaves when its Claude Code session closes, or when it is closed out by hand. Jira never closes an agent. This replaces the handoff's rule that a Jira-linked agent closes itself when its tickets are Done.
+
+**Jira tickets.** Most agents are tied to one Jira ticket, and some to several. When every ticket linked to an agent is Done, the agent shows a tickets-done mark. One ticket closing must not change anything on its own.
+
+**Recurring tasks.** The app must show recurring work, such as producing invoices and drafting their emails each month, or the monthly stakeholder update. How those tasks run and what they connect to is not decided yet; the interface has to leave room for it. Proposed and not yet confirmed: a calendar on the office wall, and recurring agents that draft but never send.
+
+**First daily-use version: watch and jump.** It shows every agent and its state, opens the right session in VS Code with one click, and can close an agent out. Answering from the app comes later, one action at a time.
+
+**Launch runs agents in VS Code.** Launch opens the project in VS Code with the task typed in. Background sessions are not the default.
+
+**A small model from the start.** Claude Haiku writes short titles, digests and result lines, and helps spot a turn that ended on a question. State never waits on it, and it can be switched off.
+
+**Only sessions that work get a desk.** A session takes a desk the first time it does something while the app is running. Open but idle sessions stay in a back room.
+
+## From the handoff, confirmed earlier
+
+- Three states: Working, Waiting on feedback, Not working.
+- The full window is an office. The menu bar popout uses staff cards and is the most used surface.
+- Agents are small robot characters, each different, with clearly different animations for working and waiting.
+- The number of agents is dynamic. It must be easy to tell which task is which.
+- Palette and type follow colinraby.com, in light and dark.
+- It works on one laptop screen, from popout to partial window to full screen.
+- Later, the same app shows what each person in the company is working on, from Jira.
+
+## Assumed, not yet confirmed by the owner
+
+- The name Ground Control.
+- Tauri for the app shell (web interface in a native Mac shell), not native Swift.
+- Finished agents sleep at their own desk. There is no separate review area.
+- Past eight agents the desk grid adds rows. The menu bar shows up to twelve dots, then counts.
+- No notification banners or sounds by default.
