@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The popout and the office may listen for office updates and call the app's own commands.",
+  "windows": ["popout", "office"],
+  "permissions": ["core:default"]
+}

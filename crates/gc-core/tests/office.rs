@@ -266,3 +266,85 @@ fn ground_controls_own_sessions_are_ignored() {
     let o = office(&[Record::parse(&line.to_string()).unwrap()]);
     assert!(o.desks.is_empty());
 }
+
+#[test]
+fn the_agents_own_words_are_kept_as_notes() {
+    let o = office(&[
+        prompt(1.0, "s1", "Fix onboarding flicker"),
+        hook(40.0, "s1", "MessageDisplay", json!({ "delta": "I reproduced it. The profile loader renders twice on mount.\n\nNext I will try two fixes.", "final": true })),
+        hook(41.0, "s1", "MessageDisplay", json!({ "delta": "from a subagent", "final": true, "agent_id": "a1" })),
+    ]);
+    let notes = &o.desks[&1].notes;
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].text, "I reproduced it. The profile loader renders twice on mount.");
+}
+
+#[test]
+fn model_wording_improves_a_title_but_never_overrides_the_person() {
+    let wording = |ts, title: &str| app(ts, json!({ "kind": "wording", "session_id": "s1", "title": title }));
+    let mut records = vec![
+        prompt(1.0, "s1", "the flicker on the onboarding screen is back, can you track it down"),
+        wording(5.0, "Fix onboarding flicker"),
+    ];
+    assert_eq!(office(&records).desks[&1].title, "Fix onboarding flicker");
+
+    records.push(app(6.0, json!({ "kind": "rename", "session_id": "s1", "title": "Flicker (urgent)" })));
+    records.push(wording(7.0, "Something else"));
+    assert_eq!(office(&records).desks[&1].title, "Flicker (urgent)");
+}
+
+#[test]
+fn model_wording_can_correct_the_quick_guess_about_a_question() {
+    let stop = |ts, text: &str| hook(ts, "s1", "Stop", json!({ "last_assistant_message": text }));
+    // The quick check sees no question mark, but the agent is waiting on a decision.
+    let waiting = office(&[
+        prompt(1.0, "s1", "Compare PDF libraries"),
+        stop(90.0, "Both options work. Tell me which one you want and I will ship it."),
+        app(94.0, json!({ "kind": "wording", "session_id": "s1", "turn": 90.0, "result": "I compared both options.",
+            "needs_reply": true, "question": "Which option should I ship?" })),
+    ]);
+    match &waiting.desks[&1].state {
+        State::Waiting { ask } => assert_eq!(ask.text, "Which option should I ship?"),
+        other => panic!("expected waiting, got {other:?}"),
+    }
+    assert_eq!(waiting.desks[&1].since, 90.0, "the wait is counted from when the turn ended");
+
+    // The quick check sees a question mark, but it was only an offer.
+    let done = office(&[
+        prompt(1.0, "s1", "Review PR #214"),
+        stop(90.0, "The review is posted.\n\nWant me to look at anything else?"),
+        app(94.0, json!({ "kind": "wording", "session_id": "s1", "turn": 90.0, "result": "I posted the review on PR #214.",
+            "needs_reply": false, "question": "" })),
+    ]);
+    assert_eq!(
+        done.desks[&1].state,
+        State::NotWorking { summary: "I posted the review on PR #214.".to_string(), stopped_early: false }
+    );
+}
+
+#[test]
+fn wording_for_an_old_turn_is_dropped() {
+    let o = office(&[
+        prompt(1.0, "s1", "Review PR #214"),
+        hook(90.0, "s1", "Stop", json!({ "last_assistant_message": "Done." })),
+        prompt(100.0, "s1", "Now fix the two blocking issues"),
+        app(101.0, json!({ "kind": "wording", "session_id": "s1", "turn": 90.0, "result": "I posted the review.", "needs_reply": false })),
+    ]);
+    assert_eq!(o.desks[&1].state, State::Working, "late wording must not put a working agent to sleep");
+}
+
+#[test]
+fn a_permission_request_can_carry_the_agents_own_phrasing_beside_the_exact_command() {
+    let o = office(&[
+        prompt(1.0, "s1", "Retire legacy sessions table"),
+        hook(10.0, "s1", "PermissionRequest", json!({ "tool_name": "Bash", "tool_input": { "command": "npm run migrate -- 0042" } })),
+        app(13.0, json!({ "kind": "wording", "session_id": "s1", "said": "Can I run migration 0042?" })),
+    ]);
+    match &o.desks[&1].state {
+        State::Waiting { ask } => {
+            assert_eq!(ask.said.as_deref(), Some("Can I run migration 0042?"));
+            assert_eq!(ask.raw.as_deref(), Some("Bash: npm run migrate -- 0042"));
+        }
+        other => panic!("expected waiting, got {other:?}"),
+    }
+}

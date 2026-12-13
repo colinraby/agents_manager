@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/gc-core", "crates/gc-cli"]
+members = ["crates/gc-core", "crates/gc-runtime", "crates/gc-cli", "app/src-tauri"]
 resolver = "2"
 
 [workspace.package]
@@ -9,4 +9,11 @@ license = "MIT"
 
 [profile.release]
 opt-level = "s"
-strip = true
+# Stripping is switched off on purpose. Release builds strip debug info by
+# default, and on this macOS the strip tool leaves the procedural-macro
+# libraries unloadable ("mis-aligned LINKEDIT string pool"), which breaks
+# the build itself.
+strip = false
+
+[profile.release.build-override]
+strip = false

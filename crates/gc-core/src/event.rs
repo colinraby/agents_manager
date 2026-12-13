@@ -44,6 +44,25 @@ pub enum AppAction {
     LinkTicket { session_id: String, key: String },
     UnlinkTicket { session_id: String, key: String },
     Looked { session_id: String },
+    /// Wording written by the small model. It never changes which desk an
+    /// agent has, and it is dropped if the agent has moved on.
+    Wording {
+        session_id: String,
+        /// The turn (by its end time) this wording describes, if any.
+        #[serde(default)]
+        turn: Option<f64>,
+        #[serde(default)]
+        title: Option<String>,
+        #[serde(default)]
+        result: Option<String>,
+        #[serde(default)]
+        needs_reply: Option<bool>,
+        #[serde(default)]
+        question: Option<String>,
+        /// A permission request as the agent would say it.
+        #[serde(default)]
+        said: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]
