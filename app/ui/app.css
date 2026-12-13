@@ -113,3 +113,22 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 .sw{flex:none;width:18px;height:18px;padding:0;border:1px solid var(--rule2);background:var(--pj);cursor:pointer}
 .sw.on{outline:2px solid var(--ink);outline-offset:1px}
 .sw:hover{filter:brightness(1.1)}
+
+/* Finished work. It waits for the owner's review, then its agent goes
+   dormant. Review is marked in plain ink, so red still means a question. */
+.rv{color:var(--ink);font-weight:600}
+.pb.ink,.btn.ink{border-color:var(--ink);font-weight:600}
+/* The counts stay together. When all three do not fit beside the name they move to their own line. */
+.pop-h{flex-wrap:wrap;row-gap:2px}
+.pop-counts{display:flex;gap:10px;margin-left:auto;white-space:nowrap}
+.mon.rv{border-color:var(--ink2)}
+.mon.rv::before{content:"\2713";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px/1 var(--ui);color:var(--ink2)}
+.card-z.dormant{border:1px solid var(--rule2)}
+.app-counts .chip-r{padding:3px 7px;border:1px solid var(--cream)}
+.tray-h{display:flex;align-items:baseline;gap:10px;margin-top:14px;padding:14px 0 2px 6px;border-top:1px dashed var(--rule2)}
+.ih2{font-style:italic;font-size:19px;line-height:22px}
+.tray{display:flex;flex-direction:column;gap:6px}
+.tray:empty{display:none}
+.ti{display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px;background:var(--sheet);border:1px solid var(--rule2);border-left:3px solid var(--ink2);text-align:left}
+.ti.on{border-color:var(--ink)}
+.ti:hover{background:var(--paper)}

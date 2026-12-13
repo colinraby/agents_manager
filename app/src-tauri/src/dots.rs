@@ -2,11 +2,18 @@
 //! waiting on feedback. The caller groups the dots by state, so the lit ones
 //! sit together on the right. The point is to read the team without opening
 //! anything.
+//!
+//! A red dot is waiting on feedback and a blue one is working. A half-filled
+//! dot has finished and waits for review: the agent's half is done, the
+//! person's is not. An empty ring is dormant.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dot {
     Waiting,
     Working,
+    /// Finished, and the result waits for the person's review.
+    Review,
+    /// Finished and reviewed: dormant.
     NotWorking,
     Open,
 }
@@ -26,15 +33,16 @@ type Rgb = [u8; 3];
 struct Palette {
     waiting: Rgb,
     working: Rgb,
+    review: Rgb,
     idle: Rgb,
     open: Rgb,
 }
 
 fn palette(dark: bool) -> Palette {
     if dark {
-        Palette { waiting: [0xe0, 0x57, 0x4b], working: [0x9f, 0xb7, 0xda], idle: [0xa9, 0xa1, 0x90], open: [0x6b, 0x65, 0x57] }
+        Palette { waiting: [0xe0, 0x57, 0x4b], working: [0x9f, 0xb7, 0xda], review: [0xeb, 0xe5, 0xd8], idle: [0xa9, 0xa1, 0x90], open: [0x6b, 0x65, 0x57] }
     } else {
-        Palette { waiting: [0xa3, 0x24, 0x1c], working: [0x1f, 0x35, 0x57], idle: [0x5f, 0x59, 0x4c], open: [0xa8, 0x9f, 0x8a] }
+        Palette { waiting: [0xa3, 0x24, 0x1c], working: [0x1f, 0x35, 0x57], review: [0x17, 0x15, 0x0f], idle: [0x5f, 0x59, 0x4c], open: [0xa8, 0x9f, 0x8a] }
     }
 }
 
@@ -81,6 +89,11 @@ impl Canvas {
     /// A filled disc, or a ring when `inner_pt` is above zero. Edges are
     /// smoothed by sampling each pixel nine times.
     fn disc(&mut self, cx_pt: f32, r_pt: f32, inner_pt: f32, color: Rgb) {
+        self.shape(cx_pt, r_pt, inner_pt, false, color);
+    }
+
+    /// A ring whose left half is filled in when `half` is true.
+    fn shape(&mut self, cx_pt: f32, r_pt: f32, inner_pt: f32, half: bool, color: Rgb) {
         let (cx, cy) = (cx_pt * SCALE, HEIGHT_PT * SCALE / 2.0);
         let (outer, inner) = (r_pt * SCALE, inner_pt * SCALE);
         let reach = outer.ceil() as i32 + 1;
@@ -92,7 +105,7 @@ impl Canvas {
                         let px = x as f32 + (sx as f32 + 0.5) / 3.0 - cx;
                         let py = y as f32 + (sy as f32 + 0.5) / 3.0 - cy;
                         let d = (px * px + py * py).sqrt();
-                        if d <= outer && d >= inner {
+                        if d <= outer && (d >= inner || (half && px <= 0.0)) {
                             hits += 1;
                         }
                     }
@@ -107,6 +120,7 @@ impl Canvas {
         match dot {
             Dot::Waiting => self.disc(cx_pt, r, 0.0, p.waiting),
             Dot::Working => self.disc(cx_pt, r, 0.0, p.working),
+            Dot::Review => self.shape(cx_pt, r, r - 1.5, true, p.review),
             Dot::NotWorking => self.disc(cx_pt, r, r - 1.7, p.idle),
             Dot::Open => self.disc(cx_pt, r, r - 0.9, p.open),
         }
@@ -164,7 +178,12 @@ pub fn render(dots: &[Dot], dark: bool) -> (Vec<u8>, u32, u32) {
         canvas
     } else {
         // Too many desks for a dot each: one dot and a count per state.
-        let groups = [(Dot::Waiting, waiting, p.waiting), (Dot::Working, count(Dot::Working), p.working), (Dot::NotWorking, count(Dot::NotWorking), p.idle)];
+        let groups = [
+            (Dot::Waiting, waiting, p.waiting),
+            (Dot::Working, count(Dot::Working), p.working),
+            (Dot::Review, count(Dot::Review), p.review),
+            (Dot::NotWorking, count(Dot::NotWorking), p.idle),
+        ];
         let width: f32 = groups.iter().map(|(_, n, _)| DOT_PT + 2.0 + number_width_pt(*n) + GAP_PT).sum();
         let mut canvas = Canvas::new(PAD_PT * 2.0 + width);
         let mut x = PAD_PT;
@@ -197,6 +216,19 @@ mod tests {
         let (pixels, with, _) = render(&[Dot::Waiting, Dot::Working], false);
         assert!(with > without);
         assert!(pixels.chunks(4).any(|px| px[..3] == [0xa3, 0x24, 0x1c] && px[3] == 255));
+    }
+
+    #[test]
+    fn a_result_to_review_is_half_filled_and_a_dormant_agent_is_an_empty_ring() {
+        let alpha_at = |dot: Dot, dx_pt: f32| {
+            let (pixels, width, height) = render(&[dot], false);
+            let x = ((PAD_PT + DOT_PT / 2.0 + dx_pt) * SCALE) as u32;
+            pixels[((height / 2 * width + x) * 4 + 3) as usize]
+        };
+        // Just left and just right of the centre.
+        assert_eq!((alpha_at(Dot::Review, -1.0), alpha_at(Dot::Review, 1.0)), (255, 0));
+        assert_eq!((alpha_at(Dot::NotWorking, -1.0), alpha_at(Dot::NotWorking, 1.0)), (0, 0));
+        assert_eq!((alpha_at(Dot::Working, -1.0), alpha_at(Dot::Working, 1.0)), (255, 255));
     }
 
     #[test]

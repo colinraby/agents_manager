@@ -22,7 +22,9 @@
       '<button type="button" class="launch" data-do="sheet:launch">Launch agent</button></header>' +
     '<main class="app-main"><section class="office" aria-label="The office">' +
       '<div class="door"><div class="door-h">' + DOOR + '<div><div class="n ih">Your door</div><div class="m" id="door-count" style="margin-top:2px"></div></div></div>' +
-        '<div class="line" id="line"></div><p class="mono door-note" id="door-note"></p></div>' +
+        '<div class="line" id="line"></div><p class="mono door-note" id="door-note"></p>' +
+        '<div class="tray-h"><span class="n ih2">To review</span><span class="m" id="tray-count"></span></div>' +
+        '<div class="tray" id="tray"></div><p class="mono door-note" id="tray-note"></p></div>' +
       '<div class="desks"><div class="desks-h" id="desks-h"></div><div class="rooms" id="rooms"></div><div id="below"></div></div>' +
       '<div class="calendar"><div class="desks-h"><span class="n ih">Calendar</span><span class="m mu" id="cal-count"></span></div>' +
         '<div class="calwall" id="calwall"></div></div>' +
@@ -30,6 +32,7 @@
 
   function pickDefault(snapshot) {
     if (snapshot.door.length) return snapshot.door[0];
+    if (snapshot.review && snapshot.review.length) return snapshot.review[0];
     var working = snapshot.desks.filter(function (a) { return a.state.kind === 'working'; })[0];
     return working ? working.session_id : (snapshot.desks[0] ? snapshot.desks[0].session_id : null);
   }
@@ -54,6 +57,15 @@
       '<span class="m" style="color:var(--red)" data-pre="' + GC.kindLabel(ask) + ' · " data-since="' + a.since + '"></span></span></button>';
   }
 
+  // A finished result in the review pile: a sheet of paper, not a robot.
+  // The agent itself stays at its desk.
+  function trayItem(a) {
+    return '<button type="button" class="ti' + (a.session_id === selected ? ' on' : '') + '" data-do="select:' + esc(a.session_id) + '">' +
+      '<span class="pj-line">' + GC.repoTag(a) + '<span class="m mu">' + a.desk + ' · ' + esc(a.name) + '</span></span>' +
+      '<span class="b13">' + esc(a.title) + '</span>' +
+      '<span class="m mu">' + GC.doneLabel(a) + (a.tickets_done ? ' · all tickets done' : '') + '</span></button>';
+  }
+
   function deskCard(desk, a) {
     var on = a.session_id === selected ? ' on' : '';
     var head = '<button type="button" class="desk' + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
@@ -68,10 +80,15 @@
         '<span class="m" style="color:var(--navy-text)" data-pre="Working " data-since="' + a.since + '"></span>' +
         '<span class="mono el act"><span data-act="' + esc(a.session_id) + '"></span><i class="cur" aria-hidden="true"></i></span></button>';
     }
+    if (GC.needsReview(a)) {
+      // Awake at its desk with the result on screen, until it is reviewed.
+      return head + GC.bot(a.robot, 'h', 60) + '<span class="mon rv"></span><span class="dtop"></span></span>' + label +
+        '<span class="tt">' + esc(a.title) + '</span><span class="m rv">To review</span>' +
+        '<span class="mono el act">' + GC.doneLabel(a) + (a.tickets_done ? ', all tickets done' : '') + '</span></button>';
+    }
     return head + GC.bot(a.robot, 'z', 60) + '<span class="mon"></span><span class="dtop"></span></span>' + label +
-      '<span class="tt">' + esc(a.title) + '</span><span class="m" style="color:var(--ink2)">Not working</span>' +
-      '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) +
-      (a.tickets_done ? ', all tickets done' : ', review it') + '</span></button>';
+      '<span class="tt" style="color:var(--ink2)">' + esc(a.title) + '</span><span class="m mu">Dormant</span>' +
+      '<span class="mono el act">Reviewed ' + GC.clock(a.reviewed) + (a.tickets_done ? ', all tickets done' : '') + '</span></button>';
   }
 
   // Where in the project the agent is, when it is not at the top: a
@@ -146,11 +163,20 @@
         '<button type="button" class="jump cream" data-do="open:' + id + '">Open in ' + where + '</button></div>';
     }
     var summary = a.state.summary || 'The turn ended. Open the session to see the result.';
-    return '<div class="card-z"><div class="m" style="color:var(--ink2)">Not working: ' +
-      (a.state.stopped_early ? 'stopped early' : 'finished, waiting for your review') + '</div>' +
+    var done = GC.doneLabel(a).toLowerCase();
+    var jira = a.tickets_done ? 'Every linked ticket is Done in Jira. ' : '';
+    if (GC.needsReview(a)) {
+      return '<div class="card-z"><div class="m rv">Waiting on your review: ' + done + '</div>' +
+        '<p class="n say">' + esc(summary) + '</p>' +
+        '<p class="small">' + jira + 'Mark it reviewed once you have looked. ' + esc(a.name) + ' then goes dormant at this desk, and wakes when you give it more to do. ' +
+        '<button type="button" class="link" data-do="close:' + id + '">Close out instead</button></p>' +
+        '<div class="row2"><button type="button" class="btn navy" data-do="open:' + id + '">Open in ' + where + '</button>' +
+        '<button type="button" class="btn ink" data-do="reviewed:' + id + '">Mark reviewed</button></div></div>';
+    }
+    return '<div class="card-z dormant"><div class="m mu">Dormant: reviewed ' + GC.clock(a.reviewed) + ', ' + done + '</div>' +
       '<p class="n say">' + esc(summary) + '</p>' +
-      '<p class="small">' + (a.tickets_done ? 'Every linked ticket is Done in Jira. Close ' + esc(a.name) + ' out when you are ready.'
-        : esc(a.name) + ' stays at this desk until you close it out or close the session.') + '</p>' +
+      '<p class="small">' + jira + esc(a.name) + ' stays at this desk until you close it out or close the session. ' +
+      '<button type="button" class="link" data-do="unreviewed:' + id + '">Put it back in To review</button></p>' +
       '<div class="row2"><button type="button" class="btn navy" data-do="open:' + id + '">Open in ' + where + '</button>' +
       '<button type="button" class="btn" data-do="close:' + id + '">Close out</button></div></div>';
   }
@@ -160,11 +186,13 @@
     if (!a) {
       return '<p class="n say">' + (snapshot.desks.length ? 'Pick a desk to see how that agent is doing.' : 'No agents yet. One takes a desk the first time it works.') + '</p>';
     }
-    var tone = a.state.kind === 'waiting' ? 'var(--red)' : a.state.kind === 'working' ? 'var(--navy-text)' : 'var(--ink2)';
+    var review = GC.needsReview(a);
+    var tone = a.state.kind === 'waiting' ? 'var(--red)' : a.state.kind === 'working' ? 'var(--navy-text)' : review ? 'var(--ink)' : 'var(--muted)';
     var head = a.state.kind === 'waiting' ? '<span data-pre="Desk ' + a.desk + ', waiting on feedback " data-since="' + a.since + '"></span>'
       : a.state.kind === 'working' ? '<span data-pre="Desk ' + a.desk + ', working " data-since="' + a.since + '"></span>'
-      : 'Desk ' + a.desk + ', not working, done ' + GC.clock(a.since);
-    var robot = a.state.kind === 'waiting' ? 'w' : a.state.kind === 'working' ? 'k' : 'z';
+      : review ? 'Desk ' + a.desk + ', waiting on your review, ' + GC.doneLabel(a).toLowerCase()
+      : 'Desk ' + a.desk + ', dormant, reviewed ' + GC.clock(a.reviewed);
+    var robot = a.state.kind === 'waiting' ? 'w' : a.state.kind === 'working' ? 'k' : review ? 'h' : 'z';
     var title = editing === 'title'
       ? '<input class="field title" id="title-input" value="' + esc(a.title) + '" maxlength="80">'
       : '<div class="n brief-task">' + esc(a.title) + '</div>';
@@ -175,6 +203,14 @@
       (editing === 'title' ? '' : ' · <button type="button" class="link" data-do="edit:title">Rename</button>') + '</span></div>' +
       ticketsLine(a) + '</div>' + notesBlock(a) + stateCard(a) + '<div class="log" id="steps"></div>';
     var next = snapshot.door.filter(function (id) { return id !== selected; })[0];
+    var nextReview = (snapshot.review || []).filter(function (id) { return id !== selected; })[0];
+    if (!(next && byId[next]) && nextReview && byId[nextReview]) {
+      // Nobody is waiting on an answer, so the next thing owed is a review.
+      var r = byId[nextReview];
+      html += '<button type="button" class="next" data-do="select:' + esc(r.session_id) + '">' + GC.bot(r.robot, 'h', 40) +
+        '<span class="next-t"><span class="m rv">Next to review: ' + esc(r.name) + ', ' + GC.doneLabel(r).toLowerCase() + '</span>' +
+        '<span class="el b14">' + esc(r.title) + '</span></span></button>';
+    }
     if (next && byId[next]) {
       var n = byId[next];
       html += '<button type="button" class="next" data-do="select:' + esc(n.session_id) + '">' + GC.bot(n.robot, 'w', 40) +
@@ -220,7 +256,8 @@
 
     document.getElementById('counts').innerHTML =
       (c.waiting ? '<span class="chip-w">' + c.waiting + ' waiting on feedback</span>' : '<span>Nobody waiting</span>') +
-      '<span>' + c.working + ' working</span><span class="dim">' + c.not_working + ' not working</span>';
+      (c.to_review ? '<span class="chip-r">' + c.to_review + ' to review</span>' : '') +
+      '<span>' + c.working + ' working</span><span class="dim">' + (c.not_working - c.to_review) + ' dormant</span>';
 
     var door = snapshot.door.map(function (id) { return byId[id]; }).filter(Boolean);
     var doorCount = document.getElementById('door-count');
@@ -233,12 +270,24 @@
       ? 'Longest wait stands first. They walk back to their desk when you answer.'
       : 'Nobody needs you. Agents line up here when they have a question or need permission.';
 
+    // The review pile: finished work, oldest first, until it is marked reviewed.
+    var pile = (snapshot.review || []).map(function (id) { return byId[id]; }).filter(Boolean);
+    var trayCount = document.getElementById('tray-count');
+    trayCount.textContent = pile.length ? pile.length + ' finished' : 'Nothing waiting';
+    trayCount.style.color = pile.length ? 'var(--ink)' : 'var(--muted)';
+    GC.patch(document.getElementById('tray'), pile.map(function (a) {
+      return { key: a.session_id + (a.session_id === selected ? ':on' : ''), html: trayItem(a) };
+    }));
+    document.getElementById('tray-note').textContent = pile.length
+      ? 'Oldest first. Mark one reviewed and its agent goes dormant at its desk.'
+      : 'Finished work lands here until you mark it reviewed.';
+
     // Only desks with an agent are drawn. A new desk appears when an agent
     // first works, and goes when the agent leaves.
     // Desks are grouped into one room per project.
     GC.patchGroups(document.getElementById('rooms'), GC.byRepo(snapshot.desks), room, function (g) {
       return g.agents.map(function (a) {
-        var key = a.desk + ':' + a.session_id + ':' + a.state.kind;
+        var key = a.desk + ':' + a.session_id + ':' + a.state.kind + (a.reviewed ? ':r' : '');
         // A robot walks in when it comes back from the door or wakes up, not
         // when its desk is merely selected.
         var card = { key: key + (a.session_id === selected ? ':on' : ''), html: deskCard(a.desk, a), walk: a.state.kind === 'working' && seenDesk[a.desk] !== key };
@@ -250,7 +299,8 @@
     if (naming && !naming.__ready) { naming.__ready = true; naming.focus(); naming.select(); }
     document.getElementById('desks-h').innerHTML = '<span class="n ih">Desks</span>' +
       '<span class="m" style="color:var(--navy-text)">' + c.working + ' working</span>' +
-      '<span class="m" style="color:var(--ink2)">' + c.not_working + ' not working</span>';
+      '<span class="m rv">' + c.to_review + ' to review</span>' +
+      '<span class="m mu">' + (c.not_working - c.to_review) + ' dormant</span>';
     document.getElementById('below').innerHTML = below(snapshot);
 
     renderCalendar(snapshot.recurring || []);
@@ -429,6 +479,8 @@
   GC.actions.select = function (sessionId) { select(sessionId); rerender(); };
   GC.actions.open = function (sessionId) { GC.invoke('open_agent', { sessionId: sessionId }); };
   GC.actions.close = function (sessionId) { GC.invoke('close_out', { sessionId: sessionId }); };
+  GC.actions.reviewed = function (sessionId) { GC.invoke('mark_reviewed', { sessionId: sessionId, reviewed: true }); };
+  GC.actions.unreviewed = function (sessionId) { GC.invoke('mark_reviewed', { sessionId: sessionId, reviewed: false }); };
   GC.actions.edit = function (what) { editing = what; rerender(); };
   GC.actions.repo = function (root) { editing = 'repo'; editingRepo = root; rerender(); };
   GC.actions.tint = function (color) {

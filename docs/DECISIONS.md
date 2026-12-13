@@ -36,6 +36,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **A project's colour is the owner's to pick.** The colours are named and look the same in light and dark: light green, gold, light purple, teal, pink, olive, dark purple and the theme blue. The owner asked for the theme blue as a project colour, so navy is no longer kept for working alone. A colour the owner picks for a project stays with it for good, including while it has no agents, and is not handed to a new project. A project that was wearing it swaps.
 
+**Finished work waits for review.** The owner asked for a difference between an agent whose result still needs a look and one that is simply parked. Built and not yet confirmed: when an agent finishes, it is "to review" until the owner marks it reviewed. Then it is dormant at its desk, possibly for days, until it is given more work or closed out. Every new result starts unreviewed. Only the owner marks a result reviewed; opening the session does not. Review is shown in plain ink and a half-filled menu bar dot, so red still means an agent is blocked on an answer. "Not working" from the handoff now covers both forms.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.

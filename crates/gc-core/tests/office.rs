@@ -462,3 +462,46 @@ fn a_colour_the_person_picks_is_kept_and_the_project_wearing_it_swaps() {
     let colours: Vec<(u32, bool)> = o.repos.iter().map(|r| (r.color, r.color_chosen)).collect();
     assert_eq!(colours, vec![(1, false), (0, true), (0, true)]);
 }
+
+fn stop(ts: f64, session: &str, message: &str) -> Record {
+    hook(ts, session, "Stop", json!({ "last_assistant_message": message }))
+}
+
+#[test]
+fn finished_work_waits_for_review_until_the_person_marks_it() {
+    let mut records = vec![
+        prompt(1.0, "s1", "Design the invoice export"),
+        stop(5.0, "s1", "The design is written up in docs/export.md."),
+        prompt(2.0, "s2", "Billing webhook tests"),
+        stop(4.0, "s2", "All 22 tests pass."),
+        prompt(3.0, "s3", "Compare PDF libraries"),
+    ];
+    let o = office(&records);
+    assert!(o.desks[&1].needs_review() && o.desks[&2].needs_review() && !o.desks[&3].needs_review());
+    assert_eq!((o.counts().not_working, o.counts().to_review), (2, 2));
+    let pile: Vec<u32> = o.to_review().iter().map(|a| a.desk).collect();
+    assert_eq!(pile, vec![2, 1], "the oldest result is first in the pile");
+
+    // Reviewed: the agent keeps its desk and goes dormant.
+    records.push(app(10.0, json!({ "kind": "reviewed", "session_id": "s1" })));
+    records.push(app(10.5, json!({ "kind": "reviewed", "session_id": "s3" })));
+    let o = office(&records);
+    assert_eq!(o.desks[&1].reviewed, Some(10.0));
+    assert_eq!(o.desks[&1].since, 5.0, "reviewing does not change when the work finished");
+    assert_eq!(o.desks[&3].reviewed, None, "a working agent has nothing to review");
+    assert_eq!((o.counts().not_working, o.counts().to_review), (2, 1));
+
+    // It can go back in the pile.
+    let mut back = records.clone();
+    back.push(app(11.0, json!({ "kind": "unreviewed", "session_id": "s1" })));
+    assert!(office(&back).desks[&1].needs_review());
+
+    // More work produces a new result, which starts unreviewed.
+    records.push(prompt(20.0, "s1", "Now add the totals row"));
+    let o = office(&records);
+    assert_eq!((o.desks[&1].state.clone(), o.desks[&1].reviewed), (State::Working, None));
+    records.push(stop(30.0, "s1", "The totals row is in."));
+    let o = office(&records);
+    assert!(o.desks[&1].needs_review());
+    assert_eq!(o.desks[&1].since, 30.0);
+}

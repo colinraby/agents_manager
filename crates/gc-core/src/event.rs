@@ -51,6 +51,10 @@ pub enum AppAction {
     },
     UnlinkTicket { session_id: String, key: String },
     Looked { session_id: String },
+    /// The person has looked at what a finished agent produced.
+    Reviewed { session_id: String },
+    /// The person wants a result back in their review pile.
+    Unreviewed { session_id: String },
     /// The project a folder belongs to, as the app found it on disk: the
     /// repository the folder is in, a name for it, and its colour.
     Repo {

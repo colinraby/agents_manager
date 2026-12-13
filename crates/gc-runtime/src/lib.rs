@@ -333,6 +333,7 @@ pub fn launch_in_vscode(cwd: &str, task: &str, window_is_open: bool) -> std::io:
 /// Everything a surface needs to draw, as one JSON value.
 pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> Value {
     let door: Vec<&str> = office.door().iter().map(|a| a.session_id.as_str()).collect();
+    let review: Vec<&str> = office.to_review().iter().map(|a| a.session_id.as_str()).collect();
     let mut back_room: Vec<&Live> = live
         .map(|l| l.iter().filter(|(id, _)| office.agent(id).is_none()).map(|(_, v)| v).collect())
         .unwrap_or_default();
@@ -366,6 +367,8 @@ pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64)
         // Every project seen so far, including ones with no agent right now.
         "repos": office.repos,
         "door": door,
+        // Finished work waiting for review, oldest first.
+        "review": review,
         "back_room": back_room,
         "roll_call": live.is_some(),
         "closed": closed,

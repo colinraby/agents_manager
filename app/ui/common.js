@@ -134,6 +134,13 @@
     });
   };
 
+  // A finished agent's result waits for the person's review until they say
+  // they have looked. After that the agent is dormant.
+  GC.needsReview = function (agent) { return agent.state.kind === 'not_working' && !agent.reviewed; };
+  GC.doneLabel = function (agent) {
+    return (agent.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(agent.since);
+  };
+
   GC.kindLabel = function (ask) {
     return ask.kind === 'permission' ? 'Permission' : 'Question';
   };
