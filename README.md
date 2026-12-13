@@ -27,7 +27,7 @@ Requires macOS, Rust, Node, and Claude Code.
 ./scripts/install.sh
 ```
 
-That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar, one per agent: red is waiting on feedback, navy is working, a half-filled dot has finished and waits for your review, and a grey ring is dormant. Active agents sit together on the right. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
+That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar, one per agent: red is waiting on feedback, navy is working, a half-filled navy dot has finished and waits for your review, and a grey ring is dormant. Active agents sit together on the right. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
 
 The app needs the capture hook from `spikes/stage0` in your Claude Code settings. It does not install it for you yet.
 
