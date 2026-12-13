@@ -83,13 +83,19 @@
     return 'in ' + inside + ', ';
   }
 
-  // A project's room on the office floor: its tab, then its desks.
+  var COLOURS = ['Light green', 'Gold', 'Light purple', 'Teal', 'Pink', 'Olive', 'Dark purple', 'Blue'];
+
+  // A project's room on the office floor: its tab, then its desks. Edit
+  // opens the name for typing and the colours for picking.
   function room(g) {
     var root = esc(g.repo.root);
     var tab = editing === 'repo' && editingRepo === g.repo.root
-      ? '<input class="field" id="repo-input" value="' + esc(g.repo.name) + '" maxlength="40" aria-label="Project name">'
+      ? '<input class="field" id="repo-input" value="' + esc(g.repo.name) + '" maxlength="40" aria-label="Project name">' +
+        '<span class="sw-row" role="group" aria-label="Project colour">' + COLOURS.map(function (label, i) {
+          return '<button type="button" class="sw c' + i + (g.repo.color === i ? ' on' : '') + '" data-do="tint:' + i + '" title="' + label + '" aria-label="' + label + '"></button>';
+        }).join('') + '</span>'
       : '<span class="pj tab" title="' + root + '">' + esc(g.repo.name) + '</span>' +
-        '<button type="button" class="link room-rn" data-do="repo:' + root + '">Rename</button>';
+        '<button type="button" class="link room-rn" data-do="repo:' + root + '">Edit</button>';
     return '<section class="room ' + GC.repoClass(g.repo) + '"><div class="room-h">' + tab + '</div><div class="grid" data-rows></div></section>';
   }
 
@@ -425,6 +431,11 @@
   GC.actions.close = function (sessionId) { GC.invoke('close_out', { sessionId: sessionId }); };
   GC.actions.edit = function (what) { editing = what; rerender(); };
   GC.actions.repo = function (root) { editing = 'repo'; editingRepo = root; rerender(); };
+  GC.actions.tint = function (color) {
+    if (editingRepo) GC.invoke('color_project', { root: editingRepo, color: Number(color) });
+    editing = null; editingRepo = null;
+    rerender();
+  };
   GC.actions.unlink = function (key) { if (selected) GC.invoke('unlink_ticket', { sessionId: selected, key: key }); };
   GC.actions.backroom = function () { showBackRoom = !showBackRoom; rerender(); };
 

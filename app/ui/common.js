@@ -104,7 +104,7 @@
   GC.repo = function (agent) {
     return agent.repo || { root: agent.cwd, name: agent.project, color: null, order: null };
   };
-  GC.repoClass = function (repo) { return repo.color == null ? 'cx' : 'c' + (Number(repo.color) % 6); };
+  GC.repoClass = function (repo) { return repo.color == null ? 'cx' : 'c' + (Number(repo.color) % 8); };
   GC.repoTag = function (agent, extra) {
     var repo = GC.repo(agent);
     return '<span class="pj ' + GC.repoClass(repo) + (extra ? ' ' + extra : '') + '" title="Project: ' + GC.esc(repo.name) + '">' + GC.esc(repo.name) + '</span>';

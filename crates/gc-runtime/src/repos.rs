@@ -15,7 +15,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// How many project colours the surfaces have.
-pub const COLORS: u32 = 6;
+pub const COLORS: u32 = 8;
+/// The colours a new project may be given without being asked. The rest,
+/// dark purple and the theme blue, are only worn when the person picks them.
+const AUTO_COLORS: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Found {
@@ -102,7 +105,9 @@ pub fn find(cwd: &str) -> Found {
 }
 
 /// The colour for a new project: the one fewest projects on the floor are
-/// wearing, so the projects in front of the person look different.
+/// wearing, so the projects in front of the person look different. A colour
+/// the person picked for a project is left for that project, even while it
+/// has no agents, as long as another colour is free.
 fn pick_color(office: &Office, also_taken: &[u32]) -> u32 {
     let mut worn = vec![0usize; COLORS as usize];
     let seated: HashSet<&str> = office.desks.values().filter_map(|a| office.repo_of(&a.cwd)).map(|r| r.root.as_str()).collect();
@@ -112,7 +117,10 @@ fn pick_color(office: &Office, also_taken: &[u32]) -> u32 {
     for color in also_taken {
         worn[(color % COLORS) as usize] += 1;
     }
-    (0..COLORS).min_by_key(|c| worn[*c as usize]).unwrap_or(0)
+    let kept: HashSet<u32> = office.repos.iter().filter(|r| r.color_chosen).map(|r| r.color % COLORS).collect();
+    let free: Vec<u32> = (0..AUTO_COLORS).filter(|c| !kept.contains(c)).collect();
+    let pool = if free.is_empty() { (0..AUTO_COLORS).collect() } else { free };
+    pool.into_iter().min_by_key(|c| worn[*c as usize]).unwrap_or(0)
 }
 
 /// How long to wait before looking again at a folder the Mac would not let
@@ -210,6 +218,18 @@ mod tests {
         assert_eq!(found, Found { root: notes.to_string_lossy().into_owned(), name: "monthly notes".to_string() });
         assert_eq!(find_in(&home.to_string_lossy(), &home).name, "Home folder");
         let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_new_project_never_takes_a_colour_the_person_picked() {
+        let line = |app: serde_json::Value| gc_core::Record::parse(&json!({ "ts": 1.0, "app": app }).to_string()).unwrap();
+        // One project, with no agent at a desk, whose colour was picked by hand.
+        let office = Office::from_records(&[
+            line(json!({ "kind": "repo", "cwd": "/code/web", "root": "/code/web", "name": "web", "color": 3 })),
+            line(json!({ "kind": "color_repo", "root": "/code/web", "color": 0 })),
+        ]);
+        assert_eq!(pick_color(&office, &[]), 1, "green is kept, so the next free colour is used");
+        assert_eq!(pick_color(&office, &[1, 2]), 3);
     }
 
     #[test]

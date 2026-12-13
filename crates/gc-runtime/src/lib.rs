@@ -363,6 +363,8 @@ pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64)
             .collect::<Vec<_>>(),
         "tickets": office.tickets,
         "projects": office.projects,
+        // Every project seen so far, including ones with no agent right now.
+        "repos": office.repos,
         "door": door,
         "back_room": back_room,
         "roll_call": live.is_some(),

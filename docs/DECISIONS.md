@@ -32,7 +32,9 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **Only sessions that work get a desk.** A session takes a desk the first time it does something while the app is running. Open but idle sessions stay in a back room.
 
-**Projects.** It must be easy to tell which project, meaning which repository, each agent works in, and several agents can work in one repository at once. Built and not yet confirmed: agents are grouped under a tab per project, each project wears its own colour everywhere, a worktree or subfolder counts as its repository, and the owner can rename a project. Red and navy stay reserved for waiting and working.
+**Projects.** It must be easy to tell which project, meaning which repository, each agent works in, and several agents can work in one repository at once. Built and not yet confirmed: agents are grouped under a tab per project, each project wears its own colour everywhere, a worktree or subfolder counts as its repository, and the owner can rename a project. Red stays reserved for waiting.
+
+**A project's colour is the owner's to pick.** The colours are named and look the same in light and dark: light green, gold, light purple, teal, pink, olive, dark purple and the theme blue. The owner asked for the theme blue as a project colour, so navy is no longer kept for working alone. A colour the owner picks for a project stays with it for good, including while it has no agents, and is not handed to a new project. A project that was wearing it swaps.
 
 ## From the handoff, confirmed earlier
 
