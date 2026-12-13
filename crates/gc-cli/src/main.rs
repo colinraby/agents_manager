@@ -1,4 +1,4 @@
-//! `gc`: Ground Control in the terminal.
+//! `gc`: Agent Control in the terminal.
 //!
 //! Proves the engine against live sessions before any window exists, and
 //! stays useful afterwards for replaying logs.
@@ -12,7 +12,7 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
-const USAGE: &str = "gc, Ground Control in the terminal
+const USAGE: &str = "gc, Agent Control in the terminal
 
   gc                      show the office now
   gc watch                keep showing it, refreshed every second
@@ -24,6 +24,7 @@ const USAGE: &str = "gc, Ground Control in the terminal
   gc jira [KEY ...]       check the Jira connection and look up tickets
   gc json                 print the office as JSON
   gc wording              ask the small model for any missing wording, once
+  gc retitle              ask it to name every agent's overall work again
   gc replay <file.jsonl>  show the office a log file produces
 
 Logs are read from ~/.ground-control (set GC_HOME to change).";
@@ -74,7 +75,7 @@ fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> St
     let counts = office.counts();
     let back_room = live.map(|l| l.keys().filter(|id| office.agent(id).is_none()).count());
     out.push_str(&format!(
-        "GROUND CONTROL  {}    {} waiting on feedback · {} working · {} not working",
+        "AGENT CONTROL  {}    {} waiting on feedback · {} working · {} not working",
         clock(now),
         counts.waiting,
         counts.working,
@@ -246,6 +247,20 @@ fn run(args: &[String]) -> Result<(), String> {
                 match jira.ticket(&key.to_uppercase()) {
                     Some(ticket) => println!("{}: {} ({}) {}", key.to_uppercase(), ticket.status, ticket.category, ticket.summary),
                     None => println!("{}: not found", key.to_uppercase()),
+                }
+            }
+        }
+        "retitle" => {
+            // Asks the small model to name every agent's overall work again.
+            // A title the person typed is left alone.
+            let (office, _) = current_office(&home);
+            for agent in office.desks.values().filter(|a| a.title_source != gc_core::TitleSource::Person) {
+                match wording::run(&wording::title_job(agent)) {
+                    Some(action) => {
+                        println!("{}: {}", agent.name, action["title"].as_str().unwrap_or("?"));
+                        append_app_event(&home, action).map_err(|e| e.to_string())?;
+                    }
+                    None => println!("{}: the model call failed, title unchanged", agent.name),
                 }
             }
         }

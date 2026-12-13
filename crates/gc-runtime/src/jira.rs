@@ -1,6 +1,6 @@
 //! Jira, read-only: which projects exist and what state a ticket is in.
 //!
-//! Ground Control never writes to Jira. A ticket's status only adds a mark
+//! Agent Control never writes to Jira. A ticket's status only adds a mark
 //! to an agent; it never closes one.
 
 use crate::Settings;

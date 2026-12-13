@@ -92,6 +92,12 @@
     return 'VS Code';
   };
 
+  // The agent's most recent update, in its own words, if it has said anything.
+  GC.update = function (agent) {
+    var notes = agent.notes || [];
+    return notes.length ? notes[notes.length - 1].text : '';
+  };
+
   GC.kindLabel = function (ask) {
     return ask.kind === 'permission' ? 'Permission' : 'Question';
   };

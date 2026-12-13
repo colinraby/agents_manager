@@ -1,6 +1,6 @@
 [package]
 name = "gc-cli"
-description = "Ground Control in the terminal"
+description = "Agent Control in the terminal"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

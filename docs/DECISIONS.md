@@ -2,9 +2,19 @@
 
 Decisions made by the owner. Newest first. Each one is a requirement until a later entry replaces it.
 
+## 2026-12-13, after first use
+
+**The name is Agent Control.** It replaces the working title Ground Control everywhere a person sees it.
+
+**A title names the overall work.** Each agent's title is a summary of what it is working on as a whole, such as "Checkout page UX improvement", so that switching between agents brings the context back at once. It is not the latest step and not the kind of document being produced. Under the title, a card shows a very short latest update. Opening an agent shows its latest steps as they stream in.
+
+**Menu bar dots are grouped by state.** Active agents sit together on the right, with finished ones to their left. This replaces the handoff's rule of one dot per desk in desk order.
+
+**No open desks.** Only desks with an agent are drawn. A desk appears when an agent first works and goes when it leaves.
+
 ## 2026-12-13
 
-**Jira credentials.** The Jira stage may reuse the Atlassian email and API token already kept in the owner's Claude Code settings. Ground Control only reads from Jira.
+**Jira credentials.** The Jira stage may reuse the Atlassian email and API token already kept in the owner's Claude Code settings. Agent Control only reads from Jira.
 
 **Approved to build.** Work through the plan's stages and check in only when something is needed.
 
@@ -34,7 +44,6 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 ## Assumed, not yet confirmed by the owner
 
-- The name Ground Control.
 - Tauri for the app shell (web interface in a native Mac shell), not native Swift.
 - Finished agents sleep at their own desk. There is no separate review area.
 - Past eight agents the desk grid adds rows. The menu bar shows up to twelve dots, then counts.

@@ -1,6 +1,6 @@
 [package]
 name = "gc-runtime"
-description = "What the Ground Control engine needs from the machine: logs, the roll call, the small model, opening sessions"
+description = "What the Agent Control engine needs from the machine: logs, the roll call, the small model, opening sessions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

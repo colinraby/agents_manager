@@ -1,6 +1,6 @@
 [package]
 name = "gc-core"
-description = "Ground Control engine: turns Claude Code hook events into an office of agents"
+description = "Agent Control engine: turns Claude Code hook events into an office of agents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

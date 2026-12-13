@@ -1,8 +1,8 @@
-# Ground Control
+# Agent Control
 
 A Mac menu bar app for watching and steering many Claude Code agents at once.
 
-Running several agents in parallel on a laptop makes it hard to know which one is working, which is blocked on you, and which has finished. Ground Control shows them as a small office: working agents at their desks, agents that need you lined up at your door, and finished ones asleep until you close them out.
+Running several agents in parallel on a laptop makes it hard to know which one is working, which is blocked on you, and which has finished. Agent Control shows them as a small office: working agents at their desks, agents that need you lined up at your door, and finished ones asleep until you close them out.
 
 ## Status
 
@@ -27,7 +27,7 @@ Requires macOS, Rust, Node, and Claude Code.
 ./scripts/install.sh
 ```
 
-That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar: red is waiting on feedback, navy is working, a grey ring is not working. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
+That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar, one per agent: red is waiting on feedback, navy is working, a grey ring is not working. Active agents sit together on the right. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
 
 The app needs the capture hook from `spikes/stage0` in your Claude Code settings. It does not install it for you yet.
 
@@ -52,7 +52,7 @@ cargo run -p gc-cli -- help
 It prints something like this (sample data):
 
 ```
-GROUND CONTROL  10:15    1 waiting on feedback · 2 working · 1 not working · 21 in the back room
+AGENT CONTROL  10:15    1 waiting on feedback · 2 working · 1 not working · 21 in the back room
 
 YOUR DOOR
    1 Otto   Fix onboarding flicker                    QUESTION · 11 min

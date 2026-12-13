@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Ground Control",
+  "productName": "Agent Control",
   "version": "0.1.0",
-  "identifier": "com.groundcontrol.agents",
+  "identifier": "com.agentcontrol.app",
   "build": {
     "frontendDist": "../ui"
   },

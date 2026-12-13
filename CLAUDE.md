@@ -1,6 +1,6 @@
-# Ground Control
+# Agent Control
 
-A Mac menu bar app for watching and steering many Claude Code agents at once. Working agents sit at desks, agents that need the owner line up at the door, finished ones sleep until closed out. Repo name is `agents_manager`; the app is called Ground Control (working title).
+A Mac menu bar app for watching and steering many Claude Code agents at once. Working agents sit at desks, agents that need the owner line up at the door, finished ones sleep until closed out. Repo name is `agents_manager`. The app is called Agent Control. It was called Ground Control while it was being designed, which is why the handoff folder, the data folder `~/.ground-control` and the `GROUND_CONTROL_INTERNAL` marker still carry that name. Renaming the data folder means changing the hook path in the owner's Claude Code settings, so it waits for their say-so.
 
 Read these before changing anything:
 
