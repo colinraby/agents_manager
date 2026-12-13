@@ -13,7 +13,7 @@
       title_source: 'model', cwd: '/code/' + o.project, surface: 'VS Code', launched: ago(60), action: '',
       tickets: [], tool_calls: 12, files: [], last_event: now, last_looked: ago(30), first_prompt: '', last_message: '', requests: [],
       actions: [{ ts: ago(3), text: 'read stripe.ts' }, { ts: ago(2), text: 'run the webhook tests' }, { ts: ago(1), text: 'write dispute.test.ts' }],
-      turn_ended: null, notes: []
+      turn_ended: null, notes: [], reviewed: null
     }, o);
   };
   var desks = [
@@ -33,7 +33,7 @@
     agent({ session_id: 's-wren', desk: 6, name: 'Wren', robot: 'wren', title: 'Review PR #214', project: 'mobile', since: ago(3),
       state: { kind: 'not_working', summary: 'I posted the review on PR #214. Two comments are blocking.', stopped_early: false },
       notes: [{ ts: ago(34), text: 'I read all 18 changed files.' }, { ts: ago(10), text: 'I found 2 blocking issues and 3 nits.' }, { ts: ago(3), text: 'I posted the review on PR #214.' }] }),
-    agent({ session_id: 's-pax', desk: 7, name: 'Pax', robot: 'pax', title: 'Add CSV export to reports', project: 'web', since: ago(17), tickets: ['APP-231'],
+    agent({ session_id: 's-pax', desk: 7, name: 'Pax', robot: 'pax', title: 'Add CSV export to reports', project: 'web', since: ago(17), tickets: ['APP-231'], reviewed: ago(9),
       state: { kind: 'not_working', summary: 'I built the CSV export and opened PR #219.', stopped_early: false },
       notes: [{ ts: ago(44), text: 'I added the export route and a download button.' }, { ts: ago(23), text: 'I covered it with 9 tests, all passing.' }, { ts: ago(17), text: 'I opened PR #219 and linked it to APP-231.' }] })
   ];
@@ -44,7 +44,7 @@
   desks[5].tickets_done = true;
   window.GC = window.GC || {};
   window.GC.MOCK = {
-    now: now, counts: { waiting: 2, working: 2, not_working: 2 }, desks: desks, door: ['s-otto', 's-ada'],
+    now: now, counts: { waiting: 2, working: 2, not_working: 2, to_review: 1 }, desks: desks, door: ['s-otto', 's-ada'], review: ['s-wren'],
     back_room: backRoom, roll_call: true,
     recurring: [
       { id: 'r1', name: 'Stakeholder update email', cwd: '/code/ops', project: 'ops', schedule: 'First Monday of the month', state: 'due', detail: 'Due today', month: 'Jan', day: 4, last_run: null },

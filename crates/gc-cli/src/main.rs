@@ -18,6 +18,7 @@ const USAGE: &str = "gc, Agent Control in the terminal
   gc watch                keep showing it, refreshed every second
   gc backroom             list open sessions that have no desk
   gc close <desk>         close an agent out
+  gc reviewed <desk>      mark a finished agent's result as reviewed (gc unreviewed to undo)
   gc rename <desk> <title>
   gc link <desk> <KEY>    link a Jira ticket (gc unlink to remove)
   gc launch <folder> <task>  open VS Code on a project with a task typed in
@@ -75,11 +76,12 @@ fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> St
     let counts = office.counts();
     let back_room = live.map(|l| l.keys().filter(|id| office.agent(id).is_none()).count());
     out.push_str(&format!(
-        "AGENT CONTROL  {}    {} waiting on feedback · {} working · {} not working",
+        "AGENT CONTROL  {}    {} waiting on feedback · {} working · {} to review · {} dormant",
         clock(now),
         counts.waiting,
         counts.working,
-        counts.not_working
+        counts.to_review,
+        counts.not_working - counts.to_review
     ));
     match back_room {
         Some(n) => out.push_str(&format!(" · {n} in the back room\n")),
@@ -126,7 +128,10 @@ fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> St
             State::Waiting { .. } => "at your door".to_string(),
             State::NotWorking { summary, stopped_early } => {
                 let label = if *stopped_early { "stopped early" } else { "done" };
-                format!("not working, {label} {}  {}", clock(agent.since), fit(summary, 60).trim_end())
+                match agent.reviewed {
+                    None => format!("to review, {label} {}  {}", clock(agent.since), fit(summary, 60).trim_end()),
+                    Some(at) => format!("dormant, reviewed {}  {}", clock(at), fit(summary, 60).trim_end()),
+                }
             }
         };
         out.push_str(&format!(
@@ -203,6 +208,17 @@ fn run(args: &[String]) -> Result<(), String> {
             let agent = session_at(&home, args.get(1).ok_or("usage: gc close <desk>")?)?;
             append_app_event(&home, json!({ "kind": "close_out", "session_id": agent.session_id })).map_err(|e| e.to_string())?;
             println!("Closed out {} ({}). Desk {} is open.", agent.name, agent.title, agent.desk);
+        }
+        "reviewed" | "unreviewed" => {
+            let agent = session_at(&home, args.get(1).ok_or("usage: gc reviewed <desk>")?)?;
+            if !matches!(agent.state, State::NotWorking { .. }) {
+                return Err(format!("{} has not finished, so there is nothing to review yet", agent.name));
+            }
+            append_app_event(&home, json!({ "kind": command, "session_id": agent.session_id })).map_err(|e| e.to_string())?;
+            match command {
+                "reviewed" => println!("{} ({}) is reviewed and dormant at desk {}.", agent.name, agent.title, agent.desk),
+                _ => println!("{} ({}) is back in your review pile.", agent.name, agent.title),
+            }
         }
         "rename" => {
             let agent = session_at(&home, args.get(1).ok_or("usage: gc rename <desk> <title>")?)?;

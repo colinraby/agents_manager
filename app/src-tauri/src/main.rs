@@ -104,6 +104,13 @@ fn unlink_ticket(session_id: String, key: String) -> Result<(), String> {
     record(json!({ "kind": "unlink_ticket", "session_id": session_id, "key": key }))
 }
 
+/// The person has looked at a finished agent's result, or wants it back in
+/// their review pile.
+#[tauri::command]
+fn mark_reviewed(session_id: String, reviewed: bool) -> Result<(), String> {
+    record(json!({ "kind": if reviewed { "reviewed" } else { "unreviewed" }, "session_id": session_id }))
+}
+
 #[tauri::command]
 fn looked(session_id: String) -> Result<(), String> {
     record(json!({ "kind": "looked", "session_id": session_id }))
@@ -389,12 +396,13 @@ fn is_dark(app: &AppHandle) -> bool {
 fn update_tray(app: &AppHandle, office: &Office, dark: bool) {
     let Some(tray) = app.tray_by_id(TRAY) else { return };
     // One dot per agent, grouped by state so the lit ones sit together:
-    // finished agents on the left, then working, then waiting on the right
-    // beside the count.
+    // dormant agents on the left, then results to review, then working,
+    // then waiting on the right beside the count.
     let mut dots: Vec<Dot> = office
         .desks
         .values()
         .map(|agent| match agent.state {
+            State::NotWorking { .. } if agent.needs_review() => Dot::Review,
             State::NotWorking { .. } => Dot::NotWorking,
             State::Working => Dot::Working,
             State::Waiting { .. } => Dot::Waiting,
@@ -402,15 +410,19 @@ fn update_tray(app: &AppHandle, office: &Office, dark: bool) {
         .collect();
     dots.sort_by_key(|dot| match dot {
         Dot::Open | Dot::NotWorking => 0,
-        Dot::Working => 1,
-        Dot::Waiting => 2,
+        Dot::Review => 1,
+        Dot::Working => 2,
+        Dot::Waiting => 3,
     });
     let (pixels, width, height) = dots::render(&dots, dark);
     let _ = tray.set_icon(Some(Image::new_owned(pixels, width, height)));
     let counts = office.counts();
     let _ = tray.set_tooltip(Some(format!(
-        "Agent Control: {} waiting on feedback, {} working, {} not working",
-        counts.waiting, counts.working, counts.not_working
+        "Agent Control: {} waiting on feedback, {} working, {} to review, {} dormant",
+        counts.waiting,
+        counts.working,
+        counts.to_review,
+        counts.not_working - counts.to_review
     )));
 }
 
@@ -426,7 +438,7 @@ fn write_status(home: &std::path::Path, office: &Office) {
                 State::Waiting { .. } => "waiting",
                 State::NotWorking { .. } => "not_working",
             };
-            json!({ "desk": a.desk, "name": a.name, "state": state, "since": a.since, "surface": a.surface })
+            json!({ "desk": a.desk, "name": a.name, "state": state, "to_review": a.needs_review(), "since": a.since, "surface": a.surface })
         })
         .collect();
     let status = json!({ "updated": now(), "pid": std::process::id(), "counts": office.counts(), "desks": desks });
@@ -595,6 +607,7 @@ fn main() {
             close_out,
             rename_agent,
             rename_project,
+            mark_reviewed,
             color_project,
             link_ticket,
             unlink_ticket,

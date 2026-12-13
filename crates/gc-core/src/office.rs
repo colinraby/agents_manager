@@ -151,6 +151,11 @@ pub struct Agent {
     /// The turn the small model has already described, so it is asked once.
     pub worded_turn: Option<f64>,
     pub notes: Vec<Note>,
+    /// When the person marked the agent's last result as reviewed. A
+    /// finished agent waits for review until then, and is dormant after.
+    /// It is cleared whenever the agent's state changes, so every new
+    /// result starts unreviewed.
+    pub reviewed: Option<f64>,
 }
 
 impl Agent {
@@ -159,7 +164,16 @@ impl Agent {
         if self.state.rank() != state.rank() || new_ask {
             self.since = ts;
         }
+        if self.state.rank() != state.rank() {
+            self.reviewed = None;
+        }
         self.state = state;
+    }
+
+    /// True when the agent has finished and its result still waits for the
+    /// person's review.
+    pub fn needs_review(&self) -> bool {
+        matches!(self.state, State::NotWorking { .. }) && self.reviewed.is_none()
     }
 
     pub fn is_waiting(&self) -> bool {
@@ -178,7 +192,11 @@ pub struct Closed {
 pub struct Counts {
     pub waiting: usize,
     pub working: usize,
+    /// Every agent that has finished its turn, reviewed or not.
     pub not_working: usize,
+    /// Of those, how many still wait for the person's review. The rest are
+    /// dormant.
+    pub to_review: usize,
 }
 
 /// A project agents work in: one repository, or a plain folder. Several
@@ -320,13 +338,25 @@ impl Office {
         line
     }
 
+    /// Finished work waiting for the person's review: oldest first.
+    pub fn to_review(&self) -> Vec<&Agent> {
+        let mut pile: Vec<&Agent> = self.desks.values().filter(|a| a.needs_review()).collect();
+        pile.sort_by(|a, b| a.since.total_cmp(&b.since).then(a.desk.cmp(&b.desk)));
+        pile
+    }
+
     pub fn counts(&self) -> Counts {
         let mut counts = Counts::default();
         for agent in self.desks.values() {
             match agent.state {
                 State::Working => counts.working += 1,
                 State::Waiting { .. } => counts.waiting += 1,
-                State::NotWorking { .. } => counts.not_working += 1,
+                State::NotWorking { .. } => {
+                    counts.not_working += 1;
+                    if agent.reviewed.is_none() {
+                        counts.to_review += 1;
+                    }
+                }
             }
         }
         counts
@@ -377,6 +407,7 @@ impl Office {
                     turn_ended: None,
                     worded_turn: None,
                     notes: Vec::new(),
+                    reviewed: None,
                 }
             }
         };
@@ -482,6 +513,18 @@ impl Office {
                     Ticket { summary: summary.clone(), status: status.clone(), category: category.clone() },
                 );
             }
+            AppAction::Reviewed { session_id } => {
+                if let Some(agent) = self.agent_mut(session_id) {
+                    if matches!(agent.state, State::NotWorking { .. }) {
+                        agent.reviewed = Some(ts);
+                    }
+                }
+            }
+            AppAction::Unreviewed { session_id } => {
+                if let Some(agent) = self.agent_mut(session_id) {
+                    agent.reviewed = None;
+                }
+            }
             AppAction::Looked { session_id } => {
                 if let Some(agent) = self.agent_mut(session_id) {
                     agent.last_looked = ts;
@@ -526,12 +569,14 @@ impl Office {
                         };
                         agent.state = State::Waiting { ask };
                         agent.since = turn_ts;
+                        agent.reviewed = None;
                     }
                     // The local check saw a question mark; the model says it is done.
                     (State::Waiting { ask }, Some(false)) if ask.plain_text => {
                         let summary = if result.is_empty() { first_paragraph(&agent.last_message) } else { clip(result, 220) };
                         agent.state = State::NotWorking { summary, stopped_early: false };
                         agent.since = turn_ts;
+                        agent.reviewed = None;
                     }
                     (State::Waiting { ask }, _) if ask.plain_text && !question.is_empty() => {
                         ask.text = clip(question, 280);
