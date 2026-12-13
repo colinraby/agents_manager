@@ -57,7 +57,7 @@
     }
     var on = a.session_id === selected ? ' on' : '';
     var head = '<button type="button" class="desk' + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
-    var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + '</span>';
+    var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + (a.tickets_done ? ' <span class="tdone" title="Every linked ticket is Done">\u2713</span>' : '') + '</span>';
     if (a.state.kind === 'waiting') {
       return head + '<span class="ghost"></span><span class="mon"></span><span class="dtop"></span></span>' + label +
         '<span class="tt mu">' + esc(a.title) + '</span><span class="m" style="color:var(--red)">At your door</span></button>';
@@ -70,13 +70,14 @@
     }
     return head + GC.bot(a.robot, 'z', 60) + '<span class="mon"></span><span class="dtop"></span></span>' + label +
       '<span class="tt">' + esc(a.title) + '</span><span class="m" style="color:var(--ink2)">Not working</span>' +
-      '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) + ', review it</span></button>';
+      '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) +
+      (a.tickets_done ? ', all tickets done' : ', review it') + '</span></button>';
   }
 
   function notesBlock(a) {
     var from = notesFrom[a.session_id];
     var fresh = from == null ? [] : a.notes.filter(function (n) { return n.ts > from; });
-    var notes = (fresh.length ? fresh : a.notes).slice(-4);
+    var notes = (fresh.length ? fresh : a.notes).slice(-3);
     var heading = fresh.length ? 'Since you last looked' : 'Latest from ' + esc(a.name);
     var rows = notes.length
       ? notes.map(function (n) { return '<div><span class="mono">' + GC.clock(n.ts) + '</span><span>' + esc(n.text) + '</span></div>'; }).join('')
@@ -87,7 +88,10 @@
   function ticketsLine(a) {
     var id = esc(a.session_id);
     var tags = a.tickets.map(function (key) {
-      return '<span class="tk big">' + esc(key) + '<button type="button" class="x" title="Unlink ' + esc(key) + '" data-do="unlink:' + esc(key) + '">×</button></span>';
+      var info = GC.ticketInfo[key];
+      return '<span class="tk big' + GC.ticketClass(key) + '"><span role="button" tabindex="0" title="' + esc(GC.ticketTitle(key)) + '" data-do="ticket:' + esc(key) + '">' +
+        (info && info.category === 'done' ? '\u2713 ' : '') + esc(key) + (info ? ' · ' + esc(info.status) : '') + '</span>' +
+        '<button type="button" class="x" title="Unlink ' + esc(key) + '" data-do="unlink:' + esc(key) + '">×</button></span>';
     }).join('');
     var add = editing === 'ticket'
       ? '<input class="field" id="ticket-input" placeholder="APP-231" maxlength="24" autocapitalize="characters">'
@@ -120,7 +124,8 @@
     return '<div class="card-z"><div class="m" style="color:var(--ink2)">Not working: ' +
       (a.state.stopped_early ? 'stopped early' : 'finished, waiting for your review') + '</div>' +
       '<p class="n say">' + esc(summary) + '</p>' +
-      '<p class="small">' + esc(a.name) + ' stays at this desk until you close it out or close the session.</p>' +
+      '<p class="small">' + (a.tickets_done ? 'Every linked ticket is Done in Jira. Close ' + esc(a.name) + ' out when you are ready.'
+        : esc(a.name) + ' stays at this desk until you close it out or close the session.') + '</p>' +
       '<div class="row2"><button type="button" class="btn navy" data-do="open:' + id + '">Open in ' + where + '</button>' +
       '<button type="button" class="btn" data-do="close:' + id + '">Close out</button></div></div>';
   }
@@ -181,6 +186,7 @@
 
   function render(snapshot) {
     last = snapshot;
+    GC.setTickets(snapshot.tickets);
     var byId = {}, byDesk = {};
     snapshot.desks.forEach(function (a) { byId[a.session_id] = a; byDesk[a.desk] = a; });
     if (!byId[selected]) { selected = null; var first = pickDefault(snapshot); if (first) select(first); }

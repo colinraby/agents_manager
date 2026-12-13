@@ -41,9 +41,30 @@ pub struct Envelope {
 pub enum AppAction {
     CloseOut { session_id: String },
     Rename { session_id: String, title: String },
-    LinkTicket { session_id: String, key: String },
+    LinkTicket {
+        session_id: String,
+        key: String,
+        /// True when the app found the key itself, for example in a branch
+        /// name. An automatic link never undoes a ticket the person unlinked.
+        #[serde(default)]
+        auto: bool,
+    },
     UnlinkTicket { session_id: String, key: String },
     Looked { session_id: String },
+    /// The Jira projects that exist. Once known, only keys from these
+    /// projects count as tickets.
+    Projects { keys: Vec<String> },
+    /// What Jira says about one ticket.
+    Ticket {
+        key: String,
+        #[serde(default)]
+        summary: String,
+        #[serde(default)]
+        status: String,
+        /// Jira's status category: "new", "indeterminate" or "done".
+        #[serde(default)]
+        category: String,
+    },
     /// Wording written by the small model. It never changes which desk an
     /// agent has, and it is dropped if the agent has moved on.
     Wording {

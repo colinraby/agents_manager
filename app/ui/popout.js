@@ -40,7 +40,7 @@
         '<span class="mono el mu">' + esc(a.name) + ', <span data-act="' + id + '"></span><i class="cur" aria-hidden="true"></i></span></span>' +
         '<span class="m" style="color:var(--navy-text)" data-since="' + a.since + '"></span></div>';
     }
-    var label = (a.state.stopped_early ? 'stopped early ' : 'done ') + GC.clock(a.since);
+    var label = (a.state.stopped_early ? 'stopped early ' : 'done ') + GC.clock(a.since) + (a.tickets_done ? ', all tickets done' : '');
     var summary = a.state.summary ? ' · ' + esc(a.state.summary) : '';
     return '<div class="r rowbtn" role="button" tabindex="0" title="Open in ' + esc(GC.where(a)) + '" data-do="open:' + id + '">' +
       GC.bot(a.robot, 'z', 30) +
@@ -51,6 +51,7 @@
 
   function render(snapshot) {
     last = snapshot;
+    GC.setTickets(snapshot.tickets);
     var byId = {};
     snapshot.desks.forEach(function (a) { byId[a.session_id] = a; });
     var door = snapshot.door.map(function (id) { return byId[id]; }).filter(Boolean);

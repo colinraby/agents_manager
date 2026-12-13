@@ -20,6 +20,7 @@ const USAGE: &str = "gc, Ground Control in the terminal
   gc close <desk>         close an agent out
   gc rename <desk> <title>
   gc link <desk> <KEY>    link a Jira ticket (gc unlink to remove)
+  gc jira [KEY ...]       check the Jira connection and look up tickets
   gc json                 print the office as JSON
   gc wording              ask the small model for any missing wording, once
   gc replay <file.jsonl>  show the office a log file produces
@@ -221,6 +222,21 @@ fn run(args: &[String]) -> Result<(), String> {
             let (office, live) = current_office(&home);
             let snapshot = gc_runtime::snapshot(&office, live.as_ref(), now());
             println!("{}", serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?);
+        }
+        "jira" => {
+            let settings = gc_runtime::load_settings(&home);
+            let jira = gc_runtime::jira::Jira::from_settings(&settings)
+                .ok_or("Jira is off. Set \"jira_site\" in ~/.ground-control/settings.json and keep ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN available.")?;
+            match jira.projects() {
+                Some(keys) => println!("Projects: {}", keys.join(", ")),
+                None => return Err("Jira did not answer. Check the site address and the credentials.".to_string()),
+            }
+            for key in &args[1..] {
+                match jira.ticket(&key.to_uppercase()) {
+                    Some(ticket) => println!("{}: {} ({}) {}", key.to_uppercase(), ticket.status, ticket.category, ticket.summary),
+                    None => println!("{}: not found", key.to_uppercase()),
+                }
+            }
         }
         "wording" => {
             let (office, _) = current_office(&home);

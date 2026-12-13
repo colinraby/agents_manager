@@ -42,6 +42,15 @@ pub enum TitleSource {
     Person,
 }
 
+/// What Jira says about a ticket.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Ticket {
+    pub summary: String,
+    pub status: String,
+    /// "new", "indeterminate" or "done".
+    pub category: String,
+}
+
 /// Something the agent said along the way, in its own words.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Note {
@@ -117,6 +126,9 @@ pub struct Agent {
     /// What it is doing right now, in a few words.
     pub action: String,
     pub tickets: Vec<String>,
+    /// Tickets the person removed by hand. They are not linked again
+    /// automatically.
+    pub unlinked: Vec<String>,
     pub tool_calls: u32,
     pub files: Vec<String>,
     pub last_event: f64,
@@ -168,6 +180,22 @@ pub struct Office {
     pub desks: BTreeMap<u32, Agent>,
     /// Agents that have left, most recent last. Nothing is deleted.
     pub closed: Vec<Closed>,
+    /// What Jira last said about each linked ticket.
+    pub tickets: BTreeMap<String, Ticket>,
+    /// The Jira projects that exist, once known.
+    pub projects: Option<Vec<String>>,
+}
+
+fn is_in_projects(ticket: &str, projects: &[String]) -> bool {
+    ticket.split('-').next().is_some_and(|prefix| projects.iter().any(|p| p == prefix))
+}
+
+impl Office {
+    /// True when the agent has tickets and Jira says every one is done.
+    pub fn tickets_done(&self, agent: &Agent) -> bool {
+        !agent.tickets.is_empty()
+            && agent.tickets.iter().all(|key| self.tickets.get(key).is_some_and(|t| t.category == "done"))
+    }
 }
 
 fn surface_of(env: &Envelope) -> String {
@@ -302,6 +330,7 @@ impl Office {
                     state: State::Working,
                     action: String::new(),
                     tickets: Vec::new(),
+                    unlinked: Vec::new(),
                     tool_calls: 0,
                     files: Vec::new(),
                     last_event: env.ts,
@@ -358,8 +387,12 @@ impl Office {
                     agent.title_source = TitleSource::Person;
                 }
             }
-            AppAction::LinkTicket { session_id, key } => {
+            AppAction::LinkTicket { session_id, key, auto } => {
                 if let Some(agent) = self.agent_mut(session_id) {
+                    if *auto && agent.unlinked.contains(key) {
+                        return;
+                    }
+                    agent.unlinked.retain(|k| k != key);
                     if !agent.tickets.contains(key) {
                         agent.tickets.push(key.clone());
                     }
@@ -368,7 +401,24 @@ impl Office {
             AppAction::UnlinkTicket { session_id, key } => {
                 if let Some(agent) = self.agent_mut(session_id) {
                     agent.tickets.retain(|k| k != key);
+                    if !agent.unlinked.contains(key) {
+                        agent.unlinked.push(key.clone());
+                    }
                 }
+            }
+            AppAction::Projects { keys } => {
+                // Anything picked up from a prompt that is not a real project
+                // was never a ticket.
+                for agent in self.desks.values_mut() {
+                    agent.tickets.retain(|ticket| is_in_projects(ticket, keys));
+                }
+                self.projects = Some(keys.clone());
+            }
+            AppAction::Ticket { key, summary, status, category } => {
+                self.tickets.insert(
+                    key.clone(),
+                    Ticket { summary: summary.clone(), status: status.clone(), category: category.clone() },
+                );
             }
             AppAction::Looked { session_id } => {
                 if let Some(agent) = self.agent_mut(session_id) {
@@ -451,6 +501,7 @@ impl Office {
         match event.name() {
             "UserPromptSubmit" => {
                 let prompt = event.str("prompt").unwrap_or("");
+                let projects = self.projects.clone();
                 let agent = self.seat(&session_id, env);
                 if let Some(title) = title_from_prompt(prompt) {
                     // Only a prompt the person typed reaches here.
@@ -463,7 +514,8 @@ impl Office {
                     }
                 }
                 for key in find_tickets(prompt) {
-                    if !agent.tickets.contains(&key) {
+                    let real = projects.as_ref().map_or(true, |keys| is_in_projects(&key, keys));
+                    if real && !agent.tickets.contains(&key) && !agent.unlinked.contains(&key) {
                         agent.tickets.push(key);
                     }
                 }

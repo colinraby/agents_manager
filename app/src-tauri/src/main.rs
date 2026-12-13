@@ -7,12 +7,14 @@
 mod dots;
 
 use dots::Dot;
-use gc_core::{Agent, Office, State};
+use gc_core::describe::find_tickets;
+use gc_core::{Agent, Office, State, Ticket};
+use gc_runtime::jira::{branch_of, Jira};
 use gc_runtime::{
     append_app_event, home_dir, load_settings, now, open_session, reconcile, roll_call, snapshot, wording, Live, LogTail,
 };
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -34,6 +36,8 @@ const WORDING_AT_ONCE: usize = 2;
 struct Shared {
     snapshot: Value,
     agents: HashMap<String, Agent>,
+    tickets: BTreeMap<String, Ticket>,
+    projects: Option<Vec<String>>,
     popout_hidden_at: Option<Instant>,
 }
 
@@ -135,6 +139,15 @@ fn open_office(app: &AppHandle) -> Result<(), String> {
             .map(|_| ())
             .map_err(|e| e.to_string()),
     }
+}
+
+#[tauri::command]
+fn open_ticket(key: String) -> Result<(), String> {
+    let jira = Jira::from_settings(&load_settings(&home_dir())).ok_or("Jira is not set up.")?;
+    if !gc_runtime::jira::is_ticket_key(&key) {
+        return Err("That is not a ticket key.".to_string());
+    }
+    std::process::Command::new("/usr/bin/open").arg(jira.browse_url(&key)).status().map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -359,12 +372,70 @@ fn engine(app: AppHandle, shared: SharedState) {
                 let mut state = shared.lock().unwrap();
                 state.snapshot = current.clone();
                 state.agents = office.desks.values().map(|a| (a.session_id.clone(), a.clone())).collect();
+                state.tickets = office.tickets.clone();
+                state.projects = office.projects.clone();
             }
             let _ = app.emit("office", &current);
             update_tray(&app, &office, dark);
             write_status(&home, &office);
         }
         std::thread::sleep(TICK);
+    }
+}
+
+/// Keeps ticket status current, read-only. It links tickets named in an
+/// agent's git branch, and records what Jira says about every linked ticket.
+/// Everything it learns goes into the log as app records, like any other
+/// fact, so the engine stays the only place that decides what a card shows.
+fn jira_loop(shared: SharedState) {
+    let home = home_dir();
+    let mut last_full_check = Instant::now() - Duration::from_secs(3600);
+    let mut last_keys: BTreeSet<String> = BTreeSet::new();
+    loop {
+        std::thread::sleep(Duration::from_secs(5));
+        let Some(jira) = Jira::from_settings(&load_settings(&home)) else { continue };
+        let (agents, tickets, projects) = {
+            let state = shared.lock().unwrap();
+            (state.agents.values().cloned().collect::<Vec<_>>(), state.tickets.clone(), state.projects.clone())
+        };
+        let keys: BTreeSet<String> = agents.iter().flat_map(|a| a.tickets.iter().cloned()).collect();
+        // A full check runs once a minute, or at once when a ticket is linked.
+        let due = last_full_check.elapsed() > Duration::from_secs(60) || keys != last_keys;
+        if !due {
+            continue;
+        }
+        last_full_check = Instant::now();
+        last_keys = keys.clone();
+
+        let Some(projects) = projects else {
+            if let Some(found) = jira.projects() {
+                let _ = append_app_event(&home, json!({ "kind": "projects", "keys": found }));
+            }
+            last_full_check = Instant::now() - Duration::from_secs(3600); // come straight back once they are known
+            continue;
+        };
+        for agent in &agents {
+            let Some(branch) = branch_of(&agent.cwd) else { continue };
+            for key in find_tickets(&branch) {
+                let real = key.split('-').next().is_some_and(|prefix| projects.iter().any(|p| p == prefix));
+                if real && !agent.tickets.contains(&key) && !agent.unlinked.contains(&key) {
+                    let _ = append_app_event(
+                        &home,
+                        json!({ "kind": "link_ticket", "session_id": agent.session_id, "key": key, "auto": true }),
+                    );
+                }
+            }
+        }
+        for key in &keys {
+            if let Some(ticket) = jira.ticket(key) {
+                if tickets.get(key) != Some(&ticket) {
+                    let _ = append_app_event(
+                        &home,
+                        json!({ "kind": "ticket", "key": key, "summary": ticket.summary, "status": ticket.status, "category": ticket.category }),
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -385,6 +456,7 @@ fn main() {
             resize_popout,
             hide_popout,
             show_office,
+            open_ticket,
             quit
         ])
         .setup(move |app| {
@@ -427,7 +499,9 @@ fn main() {
             let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG));
 
             let handle = app.handle().clone();
+            let for_jira = for_engine.clone();
             std::thread::spawn(move || engine(handle, for_engine));
+            std::thread::spawn(move || jira_loop(for_jira));
             Ok(())
         })
         .on_window_event(|window, event| match event {

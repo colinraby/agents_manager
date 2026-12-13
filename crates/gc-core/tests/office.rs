@@ -348,3 +348,45 @@ fn a_permission_request_can_carry_the_agents_own_phrasing_beside_the_exact_comma
         other => panic!("expected waiting, got {other:?}"),
     }
 }
+
+#[test]
+fn an_agent_with_several_tickets_is_done_only_when_every_ticket_is_done() {
+    let ticket = |ts, key: &str, category: &str| app(ts, json!({ "kind": "ticket", "key": key, "summary": "x", "status": category, "category": category }));
+    let mut records = vec![
+        prompt(1.0, "s1", "Finish DEV-12 and DEV-15"),
+        ticket(5.0, "DEV-12", "done"),
+        ticket(5.0, "DEV-15", "indeterminate"),
+    ];
+    let o = office(&records);
+    assert_eq!(o.desks[&1].tickets, vec!["DEV-12", "DEV-15"]);
+    assert!(!o.tickets_done(&o.desks[&1]), "one ticket closing changes nothing on its own");
+
+    records.push(ticket(60.0, "DEV-15", "done"));
+    let o = office(&records);
+    assert!(o.tickets_done(&o.desks[&1]));
+    assert!(o.desks.contains_key(&1), "Jira never closes an agent");
+}
+
+#[test]
+fn only_keys_from_real_jira_projects_count_as_tickets() {
+    let o = office(&[
+        prompt(1.0, "s1", "Fix DEV-12, and bump the ABC-9 fixture"),
+        app(2.0, json!({ "kind": "projects", "keys": ["DEV", "WEB"] })),
+        prompt(3.0, "s1", "Also see WEB-4 and XYZ-1"),
+    ]);
+    assert_eq!(o.desks[&1].tickets, vec!["DEV-12", "WEB-4"]);
+}
+
+#[test]
+fn a_ticket_the_person_unlinked_is_not_linked_again_automatically() {
+    let auto = |ts| app(ts, json!({ "kind": "link_ticket", "session_id": "s1", "key": "DEV-12", "auto": true }));
+    let mut records = vec![prompt(1.0, "s1", "Work on the export"), auto(2.0)];
+    assert_eq!(office(&records).desks[&1].tickets, vec!["DEV-12"]);
+
+    records.push(app(3.0, json!({ "kind": "unlink_ticket", "session_id": "s1", "key": "DEV-12" })));
+    records.push(auto(4.0));
+    assert!(office(&records).desks[&1].tickets.is_empty());
+
+    records.push(app(5.0, json!({ "kind": "link_ticket", "session_id": "s1", "key": "DEV-12" })));
+    assert_eq!(office(&records).desks[&1].tickets, vec!["DEV-12"], "linking by hand always works");
+}

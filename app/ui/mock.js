@@ -37,10 +37,13 @@
   ['web', 'web', 'api', 'api', 'api', 'mobile', 'docs', 'docs', 'ops'].forEach(function (project, i) {
     backRoom.push({ status: 'idle', name: project + '-' + (10 + i).toString(16), cwd: '/code/' + project });
   });
+  desks[5].tickets_done = true;
   window.GC = window.GC || {};
   window.GC.MOCK = {
     now: now, counts: { waiting: 2, working: 2, not_working: 2 }, desks: desks, door: ['s-otto', 's-ada'],
     back_room: backRoom, roll_call: true,
+    tickets: { 'APP-240': { summary: 'Cover billing webhooks with tests', status: 'In Progress', category: 'indeterminate' },
+               'APP-231': { summary: 'CSV export for reports', status: 'Done', category: 'done' } },
     closed: [{ agent: agent({ session_id: 's-iris', desk: 5, name: 'Iris', robot: 'otto', title: 'Update the changelog', project: 'web', since: ago(50), state: { kind: 'not_working', summary: 'Done.', stopped_early: false } }), closed_at: ago(40), reason: 'closed out by you' }]
   };
 })();

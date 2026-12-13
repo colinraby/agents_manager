@@ -36,3 +36,10 @@
 .field.title{width:100%;height:40px;font:500 26px/1 var(--serif)}
 .say,.say20,.log,.pop-say,.small{-webkit-user-select:text;user-select:text;cursor:text}
 .back .link{font-family:var(--mono)}
+
+/* Jira ticket tags: grey before work starts, plain while in progress, ticked when done. */
+.tk[data-do],.tk [data-do]{cursor:pointer}
+.tk.s-new{color:var(--muted)}
+.tk.s-prog{border-color:var(--ink2)}
+.tk.s-done{border-color:var(--navy-text);color:var(--navy-text)}
+.tdone{color:var(--navy-text);font-weight:600}

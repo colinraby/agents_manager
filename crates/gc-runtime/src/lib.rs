@@ -2,6 +2,7 @@
 //! roll call, and a way to bring a session to the front. The terminal view
 //! and the app both build on this.
 
+pub mod jira;
 pub mod wording;
 
 use gc_core::{Agent, Office, Record};
@@ -33,11 +34,14 @@ pub struct Settings {
     /// When opening an agent, also ask VS Code to select its session tab.
     /// Off until that link is verified not to start a second copy.
     pub select_session: bool,
+    /// The Jira site to read ticket status from, such as
+    /// `https://example.atlassian.net`. Leave unset to keep Jira off.
+    pub jira_site: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { wording: true, select_session: false }
+        Settings { wording: true, select_session: false, jira_site: None }
     }
 }
 
@@ -257,7 +261,17 @@ pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64)
     json!({
         "now": now,
         "counts": office.counts(),
-        "desks": office.desks.values().collect::<Vec<_>>(),
+        "desks": office
+            .desks
+            .values()
+            .map(|agent| {
+                let mut value = serde_json::to_value(agent).unwrap_or(Value::Null);
+                value["tickets_done"] = json!(office.tickets_done(agent));
+                value
+            })
+            .collect::<Vec<_>>(),
+        "tickets": office.tickets,
+        "projects": office.projects,
         "door": door,
         "back_room": back_room,
         "roll_call": live.is_some(),
