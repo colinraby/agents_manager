@@ -6,26 +6,47 @@ Running several agents in parallel on a laptop makes it hard to know which one i
 
 ## Status
 
-Early. The engine and a terminal view work against live sessions. There is no window yet.
+Usable day to day for watching agents. It does not yet answer for you.
 
 | Stage | What | State |
 | --- | --- | --- |
-| 0 | Listen: capture what Claude Code really reports | In progress |
-| 1 | The engine: hook events in, a list of agents out | First cut done |
-| 2 | Menu bar and popout | Next |
-| 3 | The office (full window) | |
-| 4 | Launch and the calendar of recurring tasks | |
-| 5 | Answer from the app | |
-| 6 | Recurring tasks that start themselves | |
-| 7 | Jira status and people | |
+| 0 | Listen: capture what Claude Code really reports | Done for VS Code. The Claude desktop app is not yet observed. |
+| 1 | The engine: hook events in, a list of agents out | Done |
+| 2 | Menu bar item and popout | Done |
+| 3 | The office (full window) | Done, except the walk animation |
+| 4 | Launch and the calendar of recurring tasks | Done: launch opens VS Code with the task typed in |
+| 5 | Answer from the app | Not started |
+| 6 | Recurring tasks that start themselves | Not started |
+| 7 | Jira status and people | Ticket status done, read-only. People not started. |
 
-## Try the terminal view
+## Install
 
-Requires Rust, and the capture hook from `spikes/stage0` installed.
+Requires macOS, Rust, Node, and Claude Code.
+
+```sh
+./scripts/install.sh
+```
+
+That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar: red is waiting on feedback, navy is working, a grey ring is not working. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
+
+The app needs the capture hook from `spikes/stage0` in your Claude Code settings. It does not install it for you yet.
+
+### Settings
+
+`~/.ground-control/settings.json`, all optional:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `wording` | `true` | Let Claude Haiku write short titles, result lines and phrasing, through your Claude Code login. |
+| `jira_site` | unset | Your Jira address, such as `https://example.atlassian.net`. Turns on read-only ticket status. Needs `ATLASSIAN_EMAIL` and `ATLASSIAN_API_TOKEN` in the environment or in the `env` block of your Claude Code settings. |
+| `select_session` | `false` | When opening an agent, also ask VS Code to select its session tab. Off until that link is shown not to start a second copy of a live session. |
+
+## The terminal view
 
 ```sh
 cargo test
-cargo run -p gc-cli
+cargo run -p gc-cli             # the office right now
+cargo run -p gc-cli -- help
 ```
 
 It prints something like this (sample data):
@@ -54,8 +75,11 @@ Everything stays on your Mac. Captures hold prompts, commands and file contents,
 
 ## Where things are
 
-- `crates/gc-core`: the engine and its tests
+- `app`: the Mac app (Tauri). `app/ui` is the interface, `app/src-tauri` the shell and background loops.
+- `crates/gc-core`: the engine and its tests. The whole state model is `Office::apply`.
+- `crates/gc-runtime`: logs, the roll call, Haiku wording, Jira, recurring tasks, opening VS Code.
 - `crates/gc-cli`: `gc`, the office in a terminal
+- `scripts/install.sh`: build, install and start the app
 - `spikes/stage0`: the capture hook
 - `docs/DECISIONS.md`: what has been decided
 - `docs/findings/stage-0.md`: what Claude Code reports, as observed

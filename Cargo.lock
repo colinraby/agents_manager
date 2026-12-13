@@ -911,6 +911,7 @@ dependencies = [
 name = "gc-runtime"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "gc-core",
  "serde",
  "serde_json",

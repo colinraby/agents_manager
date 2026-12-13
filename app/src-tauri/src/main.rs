@@ -10,6 +10,7 @@ use dots::Dot;
 use gc_core::describe::find_tickets;
 use gc_core::{Agent, Office, State, Ticket};
 use gc_runtime::jira::{branch_of, Jira};
+use gc_runtime::recurring::{self, Schedule, Task};
 use gc_runtime::{
     append_app_event, home_dir, load_settings, now, open_session, reconcile, roll_call, snapshot, wording, Live, LogTail,
 };
@@ -38,6 +39,9 @@ struct Shared {
     agents: HashMap<String, Agent>,
     tickets: BTreeMap<String, Ticket>,
     projects: Option<Vec<String>>,
+    /// Folders that have a live Claude Code session, so VS Code very likely
+    /// has them open already.
+    live_folders: HashSet<String>,
     popout_hidden_at: Option<Instant>,
 }
 
@@ -114,11 +118,98 @@ fn hide_popout(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn show_office(app: AppHandle) -> Result<(), String> {
-    open_office(&app)
+async fn show_office(app: AppHandle, launch: Option<bool>) -> Result<(), String> {
+    open_office(&app, launch.unwrap_or(false))
 }
 
-fn open_office(app: &AppHandle) -> Result<(), String> {
+#[derive(serde::Deserialize)]
+struct LaunchRequest {
+    cwd: String,
+    task: String,
+    #[serde(default)]
+    tickets: String,
+    /// Set to put the task on the calendar.
+    #[serde(default)]
+    repeat: Option<Schedule>,
+    #[serde(default)]
+    name: String,
+    /// False when the task is only being scheduled.
+    #[serde(default = "yes")]
+    start_now: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn start_in_vscode(cwd: &str, task: &str, shared: &SharedState) -> Result<(), String> {
+    if !std::path::Path::new(cwd).is_dir() {
+        return Err(format!("There is no folder at {cwd}."));
+    }
+    let window_is_open = shared.lock().unwrap().live_folders.contains(cwd);
+    gc_runtime::launch_in_vscode(cwd, task, window_is_open).map_err(|e| e.to_string())
+}
+
+/// Launch: VS Code opens the project with the task typed in, and the person
+/// presses Enter there. With a schedule, the task also goes on the calendar.
+#[tauri::command]
+async fn launch_agent(request: LaunchRequest, state: tauri::State<'_, SharedState>) -> Result<(), String> {
+    let cwd = request.cwd.trim().trim_end_matches('/').to_string();
+    let mut task = request.task.trim().to_string();
+    if cwd.is_empty() || task.is_empty() {
+        return Err("Choose a project and describe the task.".to_string());
+    }
+    // Ticket keys go into the task itself, so the agent and Ground Control
+    // both see them.
+    let keys = find_tickets(&request.tickets.to_uppercase());
+    if !keys.is_empty() {
+        task.push_str(&format!("\n\nJira: {}", keys.join(", ")));
+    }
+    if let Some(schedule) = request.repeat {
+        let home = home_dir();
+        let mut tasks = recurring::load(&home);
+        let name = match request.name.trim() {
+            "" => gc_core::describe::title_from_prompt(&task).unwrap_or_else(|| "Recurring task".to_string()),
+            given => given.to_string(),
+        };
+        tasks.push(Task {
+            id: format!("r{}", (now() * 1000.0) as u64),
+            name,
+            cwd: cwd.clone(),
+            prompt: task.clone(),
+            schedule,
+            created: now(),
+            last_run: request.start_now.then(now),
+        });
+        recurring::save(&home, &tasks).map_err(|e| e.to_string())?;
+    }
+    if request.start_now {
+        start_in_vscode(&cwd, &task, state.inner())?;
+    }
+    Ok(())
+}
+
+/// Runs a recurring task now, the same way Launch does, and turns its
+/// calendar card to the next date.
+#[tauri::command]
+async fn run_recurring(id: String, state: tauri::State<'_, SharedState>) -> Result<(), String> {
+    let home = home_dir();
+    let mut tasks = recurring::load(&home);
+    let task = tasks.iter_mut().find(|t| t.id == id).ok_or("That task is no longer on the calendar.")?;
+    start_in_vscode(&task.cwd, &task.prompt, state.inner())?;
+    task.last_run = Some(now());
+    recurring::save(&home, &tasks).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_recurring(id: String) -> Result<(), String> {
+    let home = home_dir();
+    let mut tasks = recurring::load(&home);
+    tasks.retain(|t| t.id != id);
+    recurring::save(&home, &tasks).map_err(|e| e.to_string())
+}
+
+fn open_office(app: &AppHandle, launch: bool) -> Result<(), String> {
     if let Some(popout) = app.get_webview_window(POPOUT) {
         let _ = popout.hide();
     }
@@ -129,9 +220,12 @@ fn open_office(app: &AppHandle) -> Result<(), String> {
     match app.get_webview_window(OFFICE) {
         Some(window) => {
             let _ = window.unminimize();
+            if launch {
+                let _ = app.emit_to(OFFICE, "launch-sheet", ());
+            }
             window.show().and_then(|_| window.set_focus()).map_err(|e| e.to_string())
         }
-        None => WebviewWindowBuilder::new(app, OFFICE, WebviewUrl::App("office.html".into()))
+        None => WebviewWindowBuilder::new(app, OFFICE, WebviewUrl::App((if launch { "office.html#launch" } else { "office.html" }).into()))
             .title("Ground Control")
             .inner_size(1280.0, 840.0)
             .min_inner_size(520.0, 480.0)
@@ -360,7 +454,8 @@ fn engine(app: AppHandle, shared: SharedState) {
             }
         }
 
-        let current = snapshot(&office, live.as_ref(), now());
+        let mut current = snapshot(&office, live.as_ref(), now());
+        current["recurring"] = json!(recurring::views(&recurring::load(&home), now()));
         let mut comparable = current.clone();
         comparable["now"] = Value::Null;
         let text = comparable.to_string();
@@ -374,6 +469,7 @@ fn engine(app: AppHandle, shared: SharedState) {
                 state.agents = office.desks.values().map(|a| (a.session_id.clone(), a.clone())).collect();
                 state.tickets = office.tickets.clone();
                 state.projects = office.projects.clone();
+                state.live_folders = live.iter().flat_map(|l| l.values().map(|s| s.cwd.clone())).collect();
             }
             let _ = app.emit("office", &current);
             update_tray(&app, &office, dark);
@@ -456,6 +552,9 @@ fn main() {
             resize_popout,
             hide_popout,
             show_office,
+            launch_agent,
+            run_recurring,
+            remove_recurring,
             open_ticket,
             quit
         ])
@@ -530,7 +629,7 @@ fn main() {
         // Opening the app again while it is running shows the full window.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => {
-            let _ = open_office(app);
+            let _ = open_office(app, false);
         }
         _ => {}
     });

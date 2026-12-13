@@ -78,9 +78,16 @@
     } else {
       notes.push('Claude Code’s session list is unavailable, so closed sessions may linger.');
     }
+    var due = (snapshot.recurring || []).filter(function (t) { return t.state === 'due' || t.state === 'missed'; });
     document.getElementById('foot').innerHTML =
+      due.map(function (t) {
+        return '<div class="pop-due"><span aria-hidden="true">\u21bb</span><span class="grow el">' + esc(t.name) + '</span>' +
+          '<span class="m" style="color:var(--red)">' + (t.state === 'due' ? 'Due today' : 'Missed') + '</span>' +
+          '<button type="button" class="pb sm" data-do="run:' + esc(t.id) + '">Run now</button></div>';
+      }).join('') +
       (notes.length ? '<p class="mono mu pop-note">' + notes.map(esc).join('<br>') + '</p>' : '') +
-      '<div class="pop-f"><button type="button" class="pf" data-do="office">Open full window</button>' +
+      '<div class="pop-f"><button type="button" class="pf navy" data-do="launch">Launch agent</button>' +
+      '<button type="button" class="pf" data-do="office">Open full window</button>' +
       '<button type="button" class="pf slim" data-do="quit" title="Quit Ground Control">Quit</button></div>';
 
     GC.fillActions(snapshot.desks);
@@ -94,6 +101,8 @@
   GC.actions.close = function (sessionId) { GC.invoke('close_out', { sessionId: sessionId }); };
   GC.actions.expand = function (sessionId) { expanded = sessionId; if (last) render(last); };
   GC.actions.office = function () { GC.invoke('show_office'); };
+  GC.actions.launch = function () { GC.invoke('show_office', { launch: true }); };
+  GC.actions.run = function (id) { GC.invoke('run_recurring', { id: id }); };
   GC.actions.quit = function () { GC.invoke('quit'); };
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape') GC.invoke('hide_popout'); });
 

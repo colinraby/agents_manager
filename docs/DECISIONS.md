@@ -4,6 +4,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 ## 2026-12-13
 
+**Jira credentials.** The Jira stage may reuse the Atlassian email and API token already kept in the owner's Claude Code settings. Ground Control only reads from Jira.
+
 **Approved to build.** Work through the plan's stages and check in only when something is needed.
 
 **When an agent leaves its desk.** An agent leaves when its Claude Code session closes, or when it is closed out by hand. Jira never closes an agent. This replaces the handoff's rule that a Jira-linked agent closes itself when its tickets are Done.
