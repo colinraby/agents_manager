@@ -22,6 +22,17 @@ Status words: **Seen** means observed in a real capture. **Docs only** means the
 | The roll call lists interactive sessions. | `claude agents --json` returns `sessionId`, `name`, `cwd`, `pid`, `kind`, `status` (`busy` or `idle`) and `startedAt` for every live session, including ones that never fired a hook. It did not return `state` or `waitingFor` for interactive sessions. |
 | `Interrupt` is not a hook event in this build. | The settings schema for 2.1.346 does not list it, so it is not registered. |
 
+## Calling Haiku for wording
+
+| Finding | Detail |
+| --- | --- |
+| The existing Claude login works for one-off calls. | `claude -p --model haiku "<prompt>" < /dev/null` returned in about 3 seconds. No API key is needed. |
+| Standard input must be closed. | Without `< /dev/null` the call waits 3 seconds for piped input first. |
+| `--bare` cannot be used. | It skips hooks and starts in half a second, but it does not see the login and answers "Not logged in". |
+| These calls stay out of the office. | A call started with `GROUND_CONTROL_INTERNAL=1` was ignored by the capture hook and the engine. |
+
+At about 3 seconds a call, wording has to be filled in after the state has already changed, and only at turn boundaries, not on every tool call.
+
 ## Consequences already built into the engine
 
 - A session gets a desk at its first `UserPromptSubmit` or `PreToolUse`, never at `SessionStart`.
