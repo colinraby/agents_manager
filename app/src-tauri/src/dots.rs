@@ -3,9 +3,9 @@
 //! sit together on the right. The point is to read the team without opening
 //! anything.
 //!
-//! A red dot is waiting on feedback and a blue one is working. A half-filled
-//! dot has finished and waits for review: the agent's half is done, the
-//! person's is not. An empty ring is dormant.
+//! A red dot is waiting on feedback and a blue one is working. A dot half
+//! filled with the same blue has finished and waits for review: the agent's
+//! half is done, the person's is not. An empty ring is dormant.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dot {
@@ -33,16 +33,15 @@ type Rgb = [u8; 3];
 struct Palette {
     waiting: Rgb,
     working: Rgb,
-    review: Rgb,
     idle: Rgb,
     open: Rgb,
 }
 
 fn palette(dark: bool) -> Palette {
     if dark {
-        Palette { waiting: [0xe0, 0x57, 0x4b], working: [0x9f, 0xb7, 0xda], review: [0xeb, 0xe5, 0xd8], idle: [0xa9, 0xa1, 0x90], open: [0x6b, 0x65, 0x57] }
+        Palette { waiting: [0xe0, 0x57, 0x4b], working: [0x9f, 0xb7, 0xda], idle: [0xa9, 0xa1, 0x90], open: [0x6b, 0x65, 0x57] }
     } else {
-        Palette { waiting: [0xa3, 0x24, 0x1c], working: [0x1f, 0x35, 0x57], review: [0x17, 0x15, 0x0f], idle: [0x5f, 0x59, 0x4c], open: [0xa8, 0x9f, 0x8a] }
+        Palette { waiting: [0xa3, 0x24, 0x1c], working: [0x1f, 0x35, 0x57], idle: [0x5f, 0x59, 0x4c], open: [0xa8, 0x9f, 0x8a] }
     }
 }
 
@@ -120,7 +119,7 @@ impl Canvas {
         match dot {
             Dot::Waiting => self.disc(cx_pt, r, 0.0, p.waiting),
             Dot::Working => self.disc(cx_pt, r, 0.0, p.working),
-            Dot::Review => self.shape(cx_pt, r, r - 1.5, true, p.review),
+            Dot::Review => self.shape(cx_pt, r, r - 1.5, true, p.working),
             Dot::NotWorking => self.disc(cx_pt, r, r - 1.7, p.idle),
             Dot::Open => self.disc(cx_pt, r, r - 0.9, p.open),
         }
@@ -181,7 +180,7 @@ pub fn render(dots: &[Dot], dark: bool) -> (Vec<u8>, u32, u32) {
         let groups = [
             (Dot::Waiting, waiting, p.waiting),
             (Dot::Working, count(Dot::Working), p.working),
-            (Dot::Review, count(Dot::Review), p.review),
+            (Dot::Review, count(Dot::Review), p.working),
             (Dot::NotWorking, count(Dot::NotWorking), p.idle),
         ];
         let width: f32 = groups.iter().map(|(_, n, _)| DOT_PT + 2.0 + number_width_pt(*n) + GAP_PT).sum();
@@ -220,11 +219,15 @@ mod tests {
 
     #[test]
     fn a_result_to_review_is_half_filled_and_a_dormant_agent_is_an_empty_ring() {
-        let alpha_at = |dot: Dot, dx_pt: f32| {
+        let pixel_at = |dot: Dot, dx_pt: f32| {
             let (pixels, width, height) = render(&[dot], false);
             let x = ((PAD_PT + DOT_PT / 2.0 + dx_pt) * SCALE) as u32;
-            pixels[((height / 2 * width + x) * 4 + 3) as usize]
+            let i = ((height / 2 * width + x) * 4) as usize;
+            [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
         };
+        let alpha_at = |dot: Dot, dx_pt: f32| pixel_at(dot, dx_pt)[3];
+        // The filled half is the same blue as a working dot.
+        assert_eq!(pixel_at(Dot::Review, -1.0), pixel_at(Dot::Working, -1.0));
         // Just left and just right of the centre.
         assert_eq!((alpha_at(Dot::Review, -1.0), alpha_at(Dot::Review, 1.0)), (255, 0));
         assert_eq!((alpha_at(Dot::NotWorking, -1.0), alpha_at(Dot::NotWorking, 1.0)), (0, 0));
