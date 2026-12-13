@@ -1,0 +1,15 @@
+[package]
+name = "gc-cli"
+description = "Ground Control in the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "gc"
+path = "src/main.rs"
+
+[dependencies]
+gc-core = { path = "../gc-core" }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

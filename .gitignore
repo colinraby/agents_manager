@@ -1,0 +1,14 @@
+# Build output
+target/
+node_modules/
+dist/
+.DS_Store
+
+# Real hook captures hold prompts, commands and file contents.
+# This repo is public. They must never be committed.
+capture/
+captures/
+*.capture.jsonl
+events-*.jsonl
+app-events.jsonl
+.ground-control/
