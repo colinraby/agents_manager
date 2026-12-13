@@ -81,6 +81,15 @@ fn rename_project(root: String, name: String) -> Result<(), String> {
     record(json!({ "kind": "name_repo", "root": root, "name": name }))
 }
 
+/// The colour the person picked for a project. It stays with that project.
+#[tauri::command]
+fn color_project(root: String, color: u32) -> Result<(), String> {
+    if root.is_empty() || color >= gc_runtime::repos::COLORS {
+        return Err("That is not one of the project colours.".to_string());
+    }
+    record(json!({ "kind": "color_repo", "root": root, "color": color }))
+}
+
 #[tauri::command]
 fn link_ticket(session_id: String, key: String) -> Result<(), String> {
     let key = key.trim().to_uppercase();
@@ -586,6 +595,7 @@ fn main() {
             close_out,
             rename_agent,
             rename_project,
+            color_project,
             link_ticket,
             unlink_ticket,
             looked,

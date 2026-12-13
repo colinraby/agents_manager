@@ -440,3 +440,25 @@ fn agents_in_one_repository_share_a_project_and_the_person_can_name_it() {
     assert_eq!((repo.name.as_str(), repo.color, repo.named), ("Storefront", 0, true), "an empty name changes nothing");
     assert_eq!(o.repos[1].name, "api", "projects keep the order they first appeared in");
 }
+
+#[test]
+fn a_colour_the_person_picks_is_kept_and_the_project_wearing_it_swaps() {
+    let repo = |ts: f64, name: &str, color: u32| {
+        let root = format!("/Users/sam/code/{name}");
+        app(ts, json!({ "kind": "repo", "cwd": root, "root": root, "name": name, "color": color }))
+    };
+    let pick = |ts: f64, name: &str, color: u32| {
+        app(ts, json!({ "kind": "color_repo", "root": format!("/Users/sam/code/{name}"), "color": color }))
+    };
+    let mut records = vec![repo(1.0, "web", 0), repo(2.0, "api", 1), repo(3.0, "docs", 2), pick(4.0, "api", 0)];
+    let o = office(&records);
+    let colours: Vec<(u32, bool)> = o.repos.iter().map(|r| (r.color, r.color_chosen)).collect();
+    assert_eq!(colours, vec![(1, false), (0, true), (2, false)], "web and api trade colours");
+
+    // Asking for a colour another project was given by hand does not take it away.
+    records.push(pick(5.0, "docs", 0));
+    records.push(pick(6.0, "unknown", 4));
+    let o = office(&records);
+    let colours: Vec<(u32, bool)> = o.repos.iter().map(|r| (r.color, r.color_chosen)).collect();
+    assert_eq!(colours, vec![(1, false), (0, true), (0, true)]);
+}

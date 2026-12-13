@@ -192,6 +192,9 @@ pub struct Repo {
     pub color: u32,
     /// True once the person has typed a name. Their name is never replaced.
     pub named: bool,
+    /// True once the person has picked the colour. It is then kept for this
+    /// project and not handed to a new one.
+    pub color_chosen: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -443,7 +446,7 @@ impl Office {
             AppAction::Repo { cwd, root, name, color } => {
                 self.folders.insert(cwd.clone(), root.clone());
                 if !self.repos.iter().any(|repo| repo.root == *root) {
-                    self.repos.push(Repo { root: root.clone(), name: clip(name, 40), color: *color, named: false });
+                    self.repos.push(Repo { root: root.clone(), name: clip(name, 40), color: *color, named: false, color_chosen: false });
                 }
             }
             AppAction::NameRepo { root, name } => {
@@ -452,6 +455,18 @@ impl Office {
                     repo.name = name;
                     repo.named = true;
                 }
+            }
+            AppAction::ColorRepo { root, color } => {
+                let Some(at) = self.repos.iter().position(|repo| repo.root == *root) else { return };
+                let old = self.repos[at].color;
+                // A project already wearing this colour swaps with it, so
+                // two projects never end up looking the same. One whose
+                // colour the person also chose keeps it.
+                for other in self.repos.iter_mut().filter(|r| r.root != *root && r.color == *color && !r.color_chosen) {
+                    other.color = old;
+                }
+                self.repos[at].color = *color;
+                self.repos[at].color_chosen = true;
             }
             AppAction::Projects { keys } => {
                 // Anything picked up from a prompt that is not a real project

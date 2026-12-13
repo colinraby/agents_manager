@@ -62,6 +62,8 @@ pub enum AppAction {
     },
     /// The person's own name for a project.
     NameRepo { root: String, name: String },
+    /// The colour the person chose for a project.
+    ColorRepo { root: String, color: u32 },
     /// The Jira projects that exist. Once known, only keys from these
     /// projects count as tickets.
     Projects { keys: Vec<String> },
