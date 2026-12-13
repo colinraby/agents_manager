@@ -5,13 +5,12 @@
 
 use chrono::{Local, TimeZone};
 use gc_core::{Agent, Office, Record, State, WaitKind};
-use serde_json::{json, Value};
-use std::collections::HashMap;
-use std::fs;
+use gc_runtime::{append_app_event, home_dir as home, load_records, now, read_lines, reconcile, roll_call, wording, Live};
+use serde_json::json;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::path::Path;
+use std::time::Duration;
 
 const USAGE: &str = "gc, Ground Control in the terminal
 
@@ -22,24 +21,10 @@ const USAGE: &str = "gc, Ground Control in the terminal
   gc rename <desk> <title>
   gc link <desk> <KEY>    link a Jira ticket (gc unlink to remove)
   gc json                 print the office as JSON
+  gc wording              ask the small model for any missing wording, once
   gc replay <file.jsonl>  show the office a log file produces
 
 Logs are read from ~/.ground-control (set GC_HOME to change).";
-
-/// How long an agent may be silent before the roll call is believed over
-/// the event log.
-const SETTLE_SECS: f64 = 10.0;
-
-fn home() -> PathBuf {
-    match std::env::var_os("GC_HOME") {
-        Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".ground-control"),
-    }
-}
-
-fn now() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
-}
 
 fn clock(ts: f64) -> String {
     Local.timestamp_opt(ts as i64, 0).single().map(|t| t.format("%-H:%M").to_string()).unwrap_or_default()
@@ -51,84 +36,6 @@ fn span(secs: f64) -> String {
         0 => "just now".to_string(),
         1..=119 => format!("{mins} min"),
         _ => format!("{} h {:02} min", mins / 60, mins % 60),
-    }
-}
-
-fn read_lines(path: &Path, into: &mut Vec<Record>) {
-    if let Ok(text) = fs::read_to_string(path) {
-        into.extend(text.lines().filter_map(Record::parse));
-    }
-}
-
-fn load_records(home: &Path) -> Vec<Record> {
-    let mut files: Vec<PathBuf> = fs::read_dir(home.join("capture"))
-        .map(|dir| {
-            dir.filter_map(|entry| entry.ok().map(|e| e.path()))
-                .filter(|p| {
-                    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                    name.starts_with("events-") && name.ends_with(".jsonl")
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    files.sort();
-    files.push(home.join("app-events.jsonl"));
-    let mut records = Vec::new();
-    for file in &files {
-        read_lines(file, &mut records);
-    }
-    records.sort_by(|a, b| a.ts().total_cmp(&b.ts()));
-    records
-}
-
-struct Live {
-    status: String,
-    name: String,
-    cwd: String,
-}
-
-/// Claude Code's own list of live sessions: the supported way to ask who is
-/// still running without reading transcripts.
-fn roll_call() -> Option<HashMap<String, Live>> {
-    let output = Command::new("claude")
-        .args(["agents", "--json"])
-        .env("GROUND_CONTROL_INTERNAL", "1")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let sessions: Vec<Value> = serde_json::from_slice(&output.stdout).ok()?;
-    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-    Some(
-        sessions
-            .iter()
-            .filter_map(|s| {
-                let id = s.get("sessionId")?.as_str()?.to_string();
-                Some((id, Live { status: text(s, "status"), name: text(s, "name"), cwd: text(s, "cwd") }))
-            })
-            .collect(),
-    )
-}
-
-/// Brings the office in line with the roll call: a session that is gone has
-/// left its desk, and one Claude Code calls idle has finished its turn.
-fn reconcile(office: &mut Office, live: &HashMap<String, Live>, now: f64) {
-    let settled: Vec<(String, bool, bool)> = office
-        .desks
-        .values()
-        .filter(|a| now - a.last_event > SETTLE_SECS)
-        .map(|a| {
-            let entry = live.get(&a.session_id);
-            (a.session_id.clone(), entry.is_none(), entry.is_some_and(|l| l.status == "idle"))
-        })
-        .collect();
-    for (session_id, gone, idle) in settled {
-        if gone {
-            office.close(&session_id, now, "session closed (no longer running)");
-        } else if idle {
-            office.mark_idle(&session_id, now);
-        }
     }
 }
 
@@ -245,13 +152,6 @@ fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> St
     out
 }
 
-fn append_app_event(home: &Path, action: Value) -> std::io::Result<()> {
-    fs::create_dir_all(home)?;
-    let line = json!({ "ts": now(), "app": action }).to_string();
-    let mut file = fs::OpenOptions::new().create(true).append(true).open(home.join("app-events.jsonl"))?;
-    writeln!(file, "{line}")
-}
-
 /// Finds the session at a desk, as the person sees the office right now.
 fn session_at(home: &Path, desk: &str) -> Result<Agent, String> {
     let number: u32 = desk.parse().map_err(|_| format!("'{desk}' is not a desk number"))?;
@@ -317,8 +217,26 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{} {key} {} desk {} ({}).", if command == "link" { "Linked" } else { "Unlinked" }, if command == "link" { "to" } else { "from" }, agent.desk, agent.name);
         }
         "json" => {
+            let (office, live) = current_office(&home);
+            let snapshot = gc_runtime::snapshot(&office, live.as_ref(), now());
+            println!("{}", serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?);
+        }
+        "wording" => {
             let (office, _) = current_office(&home);
-            println!("{}", serde_json::to_string_pretty(&office).map_err(|e| e.to_string())?);
+            let jobs = wording::plan(&office, &HashSet::new());
+            if jobs.is_empty() {
+                println!("No wording is missing.");
+            }
+            for job in jobs {
+                let name = office.agent(&job.session_id).map(|a| a.name.as_str()).unwrap_or("?");
+                match wording::run(&job) {
+                    Some(action) => {
+                        println!("{name} ({:?}): {action}", job.kind);
+                        append_app_event(&home, action).map_err(|e| e.to_string())?;
+                    }
+                    None => println!("{name} ({:?}): the model call failed, nothing changed", job.kind),
+                }
+            }
         }
         "replay" => {
             let path = args.get(1).ok_or("usage: gc replay <file.jsonl>")?;

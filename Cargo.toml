@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/gc-core", "crates/gc-cli"]
+members = ["crates/gc-core", "crates/gc-runtime", "crates/gc-cli"]
 resolver = "2"
 
 [workspace.package]

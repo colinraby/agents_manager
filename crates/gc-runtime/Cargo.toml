@@ -1,0 +1,11 @@
+[package]
+name = "gc-runtime"
+description = "What the Ground Control engine needs from the machine: logs, the roll call, the small model, opening sessions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gc-core = { path = "../gc-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

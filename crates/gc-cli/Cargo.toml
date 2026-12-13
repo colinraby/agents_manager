@@ -11,5 +11,6 @@ path = "src/main.rs"
 
 [dependencies]
 gc-core = { path = "../gc-core" }
+gc-runtime = { path = "../gc-runtime" }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

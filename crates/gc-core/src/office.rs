@@ -5,7 +5,7 @@
 //! and recorded events can be used as tests.
 
 use crate::describe::{
-    describe_tool, file_of, find_tickets, first_paragraph, last_paragraph, looks_like_question,
+    clip, describe_tool, file_of, find_tickets, first_paragraph, last_paragraph, looks_like_question,
     project_of, raw_request, title_from_prompt,
 };
 use crate::event::{AppAction, Envelope, HookEvent, Record};
@@ -23,6 +23,31 @@ pub const ROBOTS: [&str; 6] = ["otto", "ada", "juno", "silas", "wren", "pax"];
 /// tool call only counts as "the wait is over" after this long.
 const BATCH_GRACE_SECS: f64 = 1.5;
 const MAX_FILES: usize = 40;
+const MAX_NOTES: usize = 40;
+const MAX_PROMPT_CHARS: usize = 1500;
+const MAX_MESSAGE_CHARS: usize = 3000;
+
+/// Where an agent's title came from. A better source replaces a worse one,
+/// and nothing replaces a title the person typed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TitleSource {
+    /// The project folder's name.
+    Default,
+    /// The first line of the first prompt.
+    Prompt,
+    /// Written by the small model.
+    Model,
+    /// Typed by the person.
+    Person,
+}
+
+/// Something the agent said along the way, in its own words.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Note {
+    pub ts: f64,
+    pub text: String,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +68,9 @@ pub struct Ask {
     pub kind: WaitKind,
     /// The question, or a plain description of the permission.
     pub text: String,
+    /// The same thing as the agent would say it at your desk, written by the
+    /// small model. Shown above `raw`, never instead of it.
+    pub said: Option<String>,
     /// For a permission: the exact command or file, unparaphrased.
     pub raw: Option<String>,
     pub choices: Vec<Choice>,
@@ -77,8 +105,7 @@ pub struct Agent {
     pub name: String,
     pub robot: String,
     pub title: String,
-    /// True until a real title replaces the project name.
-    pub title_is_default: bool,
+    pub title_source: TitleSource,
     pub cwd: String,
     pub project: String,
     /// Where the session runs: "VS Code", "Desktop", "Terminal" or the raw value.
@@ -94,6 +121,14 @@ pub struct Agent {
     pub files: Vec<String>,
     pub last_event: f64,
     pub last_looked: f64,
+    /// The first thing the person asked for. Input for a better title.
+    pub first_prompt: String,
+    /// What the agent said when its last turn ended.
+    pub last_message: String,
+    /// When the last turn ended. Wording for a turn only applies while this
+    /// still matches.
+    pub turn_ended: Option<f64>,
+    pub notes: Vec<Note>,
 }
 
 impl Agent {
@@ -172,6 +207,7 @@ fn ask_from_questions(input: Option<&Value>, tool_use_id: Option<&str>) -> Ask {
         kind: WaitKind::Question,
         text,
         raw: None,
+        said: None,
         choices,
         tool: Some("AskUserQuestion".to_string()),
         tool_use_id: tool_use_id.map(str::to_string),
@@ -255,7 +291,7 @@ impl Office {
                     name: NAMES[index].to_string(),
                     robot: ROBOTS[index % ROBOTS.len()].to_string(),
                     title: if project.is_empty() { "New task".to_string() } else { project.clone() },
-                    title_is_default: true,
+                    title_source: TitleSource::Default,
                     cwd,
                     project,
                     surface: surface_of(env),
@@ -268,6 +304,10 @@ impl Office {
                     files: Vec::new(),
                     last_event: env.ts,
                     last_looked: env.ts,
+                    first_prompt: String::new(),
+                    last_message: String::new(),
+                    turn_ended: None,
+                    notes: Vec::new(),
                 }
             }
         };
@@ -312,7 +352,7 @@ impl Office {
             AppAction::Rename { session_id, title } => {
                 if let Some(agent) = self.agent_mut(session_id) {
                     agent.title = title.clone();
-                    agent.title_is_default = false;
+                    agent.title_source = TitleSource::Person;
                 }
             }
             AppAction::LinkTicket { session_id, key } => {
@@ -330,6 +370,58 @@ impl Office {
             AppAction::Looked { session_id } => {
                 if let Some(agent) = self.agent_mut(session_id) {
                     agent.last_looked = ts;
+                }
+            }
+            AppAction::Wording { session_id, turn, title, result, needs_reply, question, said } => {
+                let Some(agent) = self.agent_mut(session_id) else { return };
+                if let Some(title) = title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+                    if agent.title_source < TitleSource::Model {
+                        agent.title = clip(title, 64);
+                        agent.title_source = TitleSource::Model;
+                    }
+                }
+                // Wording about a turn or a request is dropped if the agent
+                // has moved on since it was asked for.
+                if turn.is_some() && *turn != agent.turn_ended {
+                    return;
+                }
+                if let (Some(said), State::Waiting { ask }) = (said, &mut agent.state) {
+                    if !ask.plain_text && !said.trim().is_empty() {
+                        ask.said = Some(clip(said, 240));
+                    }
+                }
+                let Some(turn_ts) = *turn else { return };
+                let result = result.as_deref().map(str::trim).unwrap_or("");
+                let question = question.as_deref().map(str::trim).unwrap_or("");
+                match (&mut agent.state, needs_reply) {
+                    // The quick local check said finished; the model says it is asking.
+                    (State::NotWorking { stopped_early: false, .. }, Some(true)) if !question.is_empty() => {
+                        let ask = Ask {
+                            kind: WaitKind::Question,
+                            text: clip(question, 280),
+                            raw: None,
+                            said: None,
+                            choices: Vec::new(),
+                            tool: None,
+                            tool_use_id: None,
+                            plain_text: true,
+                        };
+                        agent.state = State::Waiting { ask };
+                        agent.since = turn_ts;
+                    }
+                    // The local check saw a question mark; the model says it is done.
+                    (State::Waiting { ask }, Some(false)) if ask.plain_text => {
+                        let summary = if result.is_empty() { first_paragraph(&agent.last_message) } else { clip(result, 220) };
+                        agent.state = State::NotWorking { summary, stopped_early: false };
+                        agent.since = turn_ts;
+                    }
+                    (State::Waiting { ask }, _) if ask.plain_text && !question.is_empty() => {
+                        ask.text = clip(question, 280);
+                    }
+                    (State::NotWorking { summary, .. }, _) if !result.is_empty() => {
+                        *summary = clip(result, 220);
+                    }
+                    _ => {}
                 }
             }
         }
@@ -356,10 +448,14 @@ impl Office {
             "UserPromptSubmit" => {
                 let prompt = event.str("prompt").unwrap_or("");
                 let agent = self.seat(&session_id, env);
-                if agent.title_is_default {
-                    if let Some(title) = title_from_prompt(prompt) {
+                if let Some(title) = title_from_prompt(prompt) {
+                    // Only a prompt the person typed reaches here.
+                    if agent.first_prompt.is_empty() {
+                        agent.first_prompt = clip(prompt, MAX_PROMPT_CHARS);
+                    }
+                    if agent.title_source == TitleSource::Default {
                         agent.title = title;
-                        agent.title_is_default = false;
+                        agent.title_source = TitleSource::Prompt;
                     }
                 }
                 for key in find_tickets(prompt) {
@@ -408,6 +504,7 @@ impl Office {
                     kind: WaitKind::Permission,
                     text: describe_tool(tool, input),
                     raw: Some(raw_request(tool, input)),
+                    said: None,
                     choices: Vec::new(),
                     tool: Some(tool.to_string()),
                     tool_use_id: event.str("tool_use_id").map(str::to_string),
@@ -435,6 +532,7 @@ impl Office {
                     kind: WaitKind::Question,
                     text,
                     raw: None,
+                    said: None,
                     choices: Vec::new(),
                     tool: None,
                     tool_use_id: None,
@@ -459,6 +557,7 @@ impl Office {
                                 kind: WaitKind::Permission,
                                 text: if message.is_empty() { "Needs your permission".to_string() } else { message },
                                 raw: None,
+                                said: None,
                                 choices: Vec::new(),
                                 tool: None,
                                 tool_use_id: None,
@@ -488,6 +587,8 @@ impl Office {
                     return;
                 }
                 if let Some(agent) = self.agent_mut(&session_id) {
+                    agent.last_message = clip(message, MAX_MESSAGE_CHARS);
+                    agent.turn_ended = Some(ts);
                     // A turn that ends on a question is the agent waiting on
                     // you, even though Claude Code calls it finished.
                     if looks_like_question(message) {
@@ -495,6 +596,7 @@ impl Office {
                             kind: WaitKind::Question,
                             text: last_paragraph(message),
                             raw: None,
+                            said: None,
                             choices: Vec::new(),
                             tool: None,
                             tool_use_id: None,
@@ -512,6 +614,18 @@ impl Office {
                 if let Some(agent) = self.agent_mut(&session_id) {
                     agent.set(State::NotWorking { summary, stopped_early: true }, ts);
                     agent.action.clear();
+                }
+            }
+            // The agent's own words, as they are shown in its session.
+            "MessageDisplay" if !from_subagent => {
+                let text = first_paragraph(event.str("delta").unwrap_or(""));
+                if event.get("final").and_then(Value::as_bool).unwrap_or(true) && !text.is_empty() {
+                    if let Some(agent) = self.agent_mut(&session_id) {
+                        agent.notes.push(Note { ts, text: clip(&text, 180) });
+                        if agent.notes.len() > MAX_NOTES {
+                            agent.notes.remove(0);
+                        }
+                    }
                 }
             }
             // An agent leaves its desk when its session closes.

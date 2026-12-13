@@ -92,6 +92,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "gc-core",
+ "gc-runtime",
  "serde_json",
 ]
 
@@ -99,6 +100,15 @@ dependencies = [
 name = "gc-core"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gc-runtime"
+version = "0.1.0"
+dependencies = [
+ "gc-core",
  "serde",
  "serde_json",
 ]
