@@ -5,7 +5,7 @@
 pub mod wording;
 
 use gc_core::{Agent, Office, Record};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -22,6 +22,31 @@ pub const INTERNAL_MARK: &str = "GROUND_CONTROL_INTERNAL";
 /// How long an agent may be silent before the roll call is believed over
 /// the event log.
 const SETTLE_SECS: f64 = 10.0;
+const RECENT_DAYS: usize = 3;
+
+/// Choices the person can change, kept in `settings.json` beside the logs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Let the small model write titles, result lines and phrasing.
+    pub wording: bool,
+    /// When opening an agent, also ask VS Code to select its session tab.
+    /// Off until that link is verified not to start a second copy.
+    pub select_session: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { wording: true, select_session: false }
+    }
+}
+
+pub fn load_settings(home: &Path) -> Settings {
+    fs::read_to_string(home.join("settings.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
 
 pub fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
@@ -47,6 +72,10 @@ fn log_files(home: &Path) -> Vec<PathBuf> {
         })
         .unwrap_or_default();
     files.sort();
+    // Capture files are one per day. Agents on the floor are recent, so only
+    // the last few days are replayed.
+    let keep = files.len().saturating_sub(RECENT_DAYS);
+    let mut files = files.split_off(keep);
     files.push(home.join("app-events.jsonl"));
     files
 }
@@ -161,11 +190,15 @@ pub fn roll_call() -> Option<HashMap<String, Live>> {
 
 /// Brings the office in line with the roll call: a session that is gone has
 /// left its desk, and one Claude Code calls idle has finished its turn.
-pub fn reconcile(office: &mut Office, live: &HashMap<String, Live>, now: f64) {
+///
+/// `taken_at` is when the roll call was started. Only agents that were
+/// already seated and quiet before then are judged by it, so a list that is
+/// a few seconds old can never close an agent that has just started.
+pub fn reconcile(office: &mut Office, live: &HashMap<String, Live>, taken_at: f64, now: f64) {
     let settled: Vec<(String, bool, bool)> = office
         .desks
         .values()
-        .filter(|a| now - a.last_event > SETTLE_SECS)
+        .filter(|a| a.launched < taken_at && taken_at - a.last_event > SETTLE_SECS)
         .map(|a| {
             let entry = live.get(&a.session_id);
             (a.session_id.clone(), entry.is_none(), entry.is_some_and(|l| l.status == "idle"))

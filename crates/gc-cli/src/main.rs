@@ -41,9 +41,10 @@ fn span(secs: f64) -> String {
 
 fn current_office(home: &Path) -> (Office, Option<HashMap<String, Live>>) {
     let mut office = Office::from_records(&load_records(home));
+    let taken_at = now();
     let live = roll_call();
     if let Some(live) = &live {
-        reconcile(&mut office, live, now());
+        reconcile(&mut office, live, taken_at, now());
     }
     (office, live)
 }
@@ -168,17 +169,17 @@ fn run(args: &[String]) -> Result<(), String> {
             print!("{}", render(&office, live.as_ref(), now()));
         }
         "watch" => {
-            let mut live = roll_call();
             let mut checked = now();
+            let mut live = roll_call();
             loop {
                 // The roll call starts a process, so it runs less often than the redraw.
                 if now() - checked > 10.0 {
-                    live = roll_call();
                     checked = now();
+                    live = roll_call();
                 }
                 let mut office = Office::from_records(&load_records(&home));
                 if let Some(live) = &live {
-                    reconcile(&mut office, live, now());
+                    reconcile(&mut office, live, checked, now());
                 }
                 print!("\x1b[2J\x1b[H{}", render(&office, live.as_ref(), now()));
                 std::io::stdout().flush().ok();

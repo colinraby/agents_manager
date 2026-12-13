@@ -1,0 +1,114 @@
+// Shared by the popout and the office window.
+(function () {
+  'use strict';
+  var T = window.__TAURI__;
+  var GC = (window.GC = window.GC || {});
+
+  // Every piece of text from an agent goes through this before it is put in
+  // the page. Titles, questions and commands are untrusted input.
+  GC.esc = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+
+  GC.invoke = function (command, args) {
+    if (T) return T.core.invoke(command, args || {});
+    console.log('invoke', command, args || {});
+    return Promise.resolve(null);
+  };
+
+  // Calls `render` with the office now and again whenever it changes.
+  GC.onOffice = function (render) {
+    if (!T) return render(GC.MOCK);
+    T.event.listen('office', function (event) { render(event.payload); });
+    T.core.invoke('get_snapshot').then(function (snapshot) { if (snapshot) render(snapshot); });
+  };
+
+  GC.span = function (seconds) {
+    var minutes = Math.floor(Math.max(0, seconds) / 60);
+    if (minutes < 1) return 'just now';
+    if (minutes < 120) return minutes + ' min';
+    return Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') + ' min';
+  };
+
+  GC.clock = function (ts) {
+    var d = new Date(ts * 1000);
+    return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+
+  // Elements with data-since show a running duration without a re-render.
+  GC.tick = function () {
+    var now = Date.now() / 1000;
+    document.querySelectorAll('[data-since]').forEach(function (el) {
+      var text = (el.dataset.pre || '') + GC.span(now - Number(el.dataset.since));
+      if (el.textContent !== text) el.textContent = text;
+    });
+  };
+  setInterval(GC.tick, 5000);
+
+  // Live action lines are filled in place, so a new tool call does not
+  // rebuild the card and restart its robot's animation.
+  GC.fillActions = function (agents) {
+    agents.forEach(function (agent) {
+      document.querySelectorAll('[data-act="' + CSS.escape(agent.session_id) + '"]').forEach(function (el) {
+        if (el.textContent !== agent.action) el.textContent = agent.action;
+      });
+    });
+  };
+
+  // Replaces only the children whose markup changed, keyed by `key`.
+  GC.patch = function (container, items) {
+    var old = new Map();
+    Array.prototype.forEach.call(container.children, function (el) { old.set(el.dataset.key, el); });
+    var previous = null;
+    items.forEach(function (item) {
+      var el = old.get(item.key);
+      if (el && el.__html === item.html) {
+        old.delete(item.key);
+      } else {
+        var template = document.createElement('template');
+        template.innerHTML = item.html.trim();
+        var fresh = template.content.firstElementChild;
+        fresh.dataset.key = item.key;
+        fresh.__html = item.html;
+        if (el) { old.delete(item.key); el.replaceWith(fresh); }
+        el = fresh;
+      }
+      var wanted = previous ? previous.nextElementSibling : container.firstElementChild;
+      if (el !== wanted) container.insertBefore(el, wanted);
+      previous = el;
+    });
+    old.forEach(function (el) { el.remove(); });
+  };
+
+  GC.where = function (agent) {
+    if (agent.surface === 'Desktop') return 'the Claude app';
+    if (agent.surface === 'Terminal') return 'Terminal';
+    return 'VS Code';
+  };
+
+  GC.kindLabel = function (ask) {
+    return ask.kind === 'permission' ? 'Permission' : 'Question';
+  };
+
+  GC.tickets = function (agent) {
+    return (agent.tickets || []).map(function (key) { return '<span class="tk">' + GC.esc(key) + '</span>'; }).join('');
+  };
+
+  // One handler for every control: <button data-do="verb:argument">.
+  GC.actions = {};
+  document.addEventListener('click', function (event) {
+    var el = event.target.closest('[data-do]');
+    if (!el) return;
+    var parts = el.getAttribute('data-do').split(':');
+    var action = GC.actions[parts[0]];
+    if (action) { event.stopPropagation(); action(parts.slice(1).join(':'), el); }
+  });
+  document.addEventListener('keydown', function (event) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"][data-do]')) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
+})();

@@ -128,6 +128,8 @@ pub struct Agent {
     /// When the last turn ended. Wording for a turn only applies while this
     /// still matches.
     pub turn_ended: Option<f64>,
+    /// The turn the small model has already described, so it is asked once.
+    pub worded_turn: Option<f64>,
     pub notes: Vec<Note>,
 }
 
@@ -307,6 +309,7 @@ impl Office {
                     first_prompt: String::new(),
                     last_message: String::new(),
                     turn_ended: None,
+                    worded_turn: None,
                     notes: Vec::new(),
                 }
             }
@@ -391,6 +394,7 @@ impl Office {
                     }
                 }
                 let Some(turn_ts) = *turn else { return };
+                agent.worded_turn = Some(turn_ts);
                 let result = result.as_deref().map(str::trim).unwrap_or("");
                 let question = question.as_deref().map(str::trim).unwrap_or("");
                 match (&mut agent.state, needs_reply) {

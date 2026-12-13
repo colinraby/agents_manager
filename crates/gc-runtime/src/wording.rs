@@ -94,7 +94,12 @@ pub fn plan(office: &Office, done: &HashSet<String>) -> Vec<Job> {
             state => {
                 let finished = matches!(state, State::NotWorking { stopped_early: false, .. });
                 let asked_in_text = matches!(state, State::Waiting { ask } if ask.plain_text);
-                if let (true, Some(turn), false) = (finished || asked_in_text, agent.turn_ended, agent.last_message.is_empty()) {
+                let described = agent.worded_turn.is_some() && agent.worded_turn == agent.turn_ended;
+                if let (true, Some(turn), false) = (
+                    (finished || asked_in_text) && !described,
+                    agent.turn_ended,
+                    agent.last_message.is_empty(),
+                ) {
                     let notes: Vec<&str> = agent.notes.iter().rev().take(5).rev().map(|n| n.text.as_str()).collect();
                     jobs.push(Job {
                         key: format!("turn:{session_id}:{turn:.3}"),

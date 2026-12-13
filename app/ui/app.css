@@ -1,0 +1,38 @@
+/* App-only styles: how the shared components sit inside real windows. */
+.gc button{font:inherit;color:inherit;cursor:pointer;border-radius:0;margin:0}
+.stack{display:flex;flex-direction:column;gap:8px}
+.stack:empty,.pop-list:empty{display:none}
+
+/* Popout: the page is the card. */
+.pop-body{background:var(--paper);overflow:hidden}
+.pop-body .popout{width:100%;margin:0;flex:none;border:1px solid var(--rule2);box-shadow:none}
+.rowbtn{cursor:pointer}
+.rowbtn:hover{background:var(--paper)}
+.pop-c:hover,.pf:hover,.pb:hover{filter:brightness(.96)}
+.pb.pri{color:var(--red-ink)}
+.pf{background:transparent}
+.pf.slim{flex:0 0 auto;padding:0 14px;color:var(--muted)}
+.pop-note{margin:0;padding:0 2px;font-size:11px;line-height:16px}
+.tk{display:inline-block;margin-left:8px;padding:0 5px;border:1px solid var(--rule2);font-family:var(--mono);font-size:10px;line-height:15px;font-weight:500;letter-spacing:.04em;color:var(--ink2);vertical-align:1px}
+.raw{-webkit-user-select:text;user-select:text;cursor:text}
+
+/* Office window */
+.office-body{min-height:100vh;overflow-y:auto}
+.office-body .app-head{position:sticky;top:0;z-index:5}
+.office-body .app-main{min-height:calc(100vh - 50px)}
+.qi:hover,.desk:not(.open):hover,.next:hover{background:var(--paper)}
+.jump,.btn{cursor:pointer}
+.jump:hover,.btn:hover{filter:brightness(.95)}
+.btn.navy{color:var(--navy-ink)}
+.jump{color:var(--red-ink)}
+.jump.cream{color:var(--cream-navy)}
+.link{padding:0;border:0;background:none;color:var(--navy-text);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.link:hover{color:var(--red)}
+.tickets{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.tk.big{margin-left:0;padding:2px 4px 2px 7px;font-size:11px;line-height:16px}
+.tk .x{margin-left:4px;padding:0 3px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.tk .x:hover{color:var(--red)}
+.field{height:28px;padding:0 8px;border:1px solid var(--ink2);border-radius:0;background:var(--sheet);color:var(--ink);font:500 12px/1 var(--mono);-webkit-user-select:text;user-select:text}
+.field.title{width:100%;height:40px;font:500 26px/1 var(--serif)}
+.say,.say20,.log,.pop-say,.small{-webkit-user-select:text;user-select:text;cursor:text}
+.back .link{font-family:var(--mono)}

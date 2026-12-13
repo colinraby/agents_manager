@@ -1,0 +1,17 @@
+[package]
+name = "ground-control"
+description = "Ground Control: watch many Claude Code agents from the menu bar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+gc-core = { path = "../../crates/gc-core" }
+gc-runtime = { path = "../../crates/gc-runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
