@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Ground Control, Stage 0: capture hook.
+"""Agent Control, Stage 0: capture hook.
 
 Report-only. Claude Code runs this on hook events and passes the event JSON on
 stdin. The script appends one line per event to a local JSONL file and prints
@@ -77,7 +77,7 @@ def process_chain(pid, depth=7):
 
 
 def main():
-    # Sessions that Ground Control starts for its own use mark themselves so
+    # Sessions that Agent Control starts for its own use mark themselves so
     # they never show up as agents.
     if os.environ.get("GROUND_CONTROL_INTERNAL"):
         return

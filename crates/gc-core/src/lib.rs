@@ -1,4 +1,4 @@
-//! Ground Control engine.
+//! Agent Control engine.
 //!
 //! Hook reports from Claude Code go in; a list of agents with desks and
 //! states comes out. No windows, no network. The menu bar, the popout and the

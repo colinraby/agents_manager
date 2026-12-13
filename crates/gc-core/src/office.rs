@@ -24,6 +24,9 @@ pub const ROBOTS: [&str; 6] = ["otto", "ada", "juno", "silas", "wren", "pax"];
 const BATCH_GRACE_SECS: f64 = 1.5;
 const MAX_FILES: usize = 40;
 const MAX_NOTES: usize = 40;
+const MAX_ACTIONS: usize = 20;
+const MAX_REQUESTS: usize = 6;
+const MAX_REQUEST_CHARS: usize = 400;
 const MAX_PROMPT_CHARS: usize = 1500;
 const MAX_MESSAGE_CHARS: usize = 3000;
 
@@ -135,6 +138,11 @@ pub struct Agent {
     pub last_looked: f64,
     /// The first thing the person asked for. Input for a better title.
     pub first_prompt: String,
+    /// The latest things the person asked this agent, oldest first. A title
+    /// names the whole piece of work, so it is written from these together.
+    pub requests: Vec<String>,
+    /// The last few things the agent did, oldest first.
+    pub actions: Vec<Note>,
     /// What the agent said when its last turn ended.
     pub last_message: String,
     /// When the last turn ended. Wording for a turn only applies while this
@@ -336,6 +344,8 @@ impl Office {
                     last_event: env.ts,
                     last_looked: env.ts,
                     first_prompt: String::new(),
+                    requests: Vec::new(),
+                    actions: Vec::new(),
                     last_message: String::new(),
                     turn_ended: None,
                     worded_turn: None,
@@ -428,7 +438,9 @@ impl Office {
             AppAction::Wording { session_id, turn, title, result, needs_reply, question, said } => {
                 let Some(agent) = self.agent_mut(session_id) else { return };
                 if let Some(title) = title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-                    if agent.title_source < TitleSource::Model {
+                    // The model may refine its own title as the work becomes
+                    // clearer. Only a title the person typed is final.
+                    if agent.title_source <= TitleSource::Model {
                         agent.title = clip(title, 64);
                         agent.title_source = TitleSource::Model;
                     }
@@ -482,7 +494,7 @@ impl Office {
     }
 
     fn apply_hook(&mut self, env: &Envelope) {
-        // Sessions Ground Control starts for itself never become agents.
+        // Sessions Agent Control starts for itself never become agents.
         if env.env.contains_key("GROUND_CONTROL_INTERNAL") {
             return;
         }
@@ -507,6 +519,10 @@ impl Office {
                     // Only a prompt the person typed reaches here.
                     if agent.first_prompt.is_empty() {
                         agent.first_prompt = clip(prompt, MAX_PROMPT_CHARS);
+                    }
+                    agent.requests.push(clip(prompt, MAX_REQUEST_CHARS));
+                    if agent.requests.len() > MAX_REQUESTS {
+                        agent.requests.remove(0);
                     }
                     if agent.title_source == TitleSource::Default {
                         agent.title = title;
@@ -544,6 +560,10 @@ impl Office {
                         }
                         if matches!(agent.state, State::Working) {
                             agent.action = describe_tool(tool, input);
+                            agent.actions.push(Note { ts, text: agent.action.clone() });
+                            if agent.actions.len() > MAX_ACTIONS {
+                                agent.actions.remove(0);
+                            }
                         }
                         if let Some(file) = file_of(tool, input) {
                             agent.files.retain(|f| f != &file);

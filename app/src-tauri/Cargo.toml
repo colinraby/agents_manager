@@ -1,6 +1,6 @@
 [package]
-name = "ground-control"
-description = "Ground Control: watch many Claude Code agents from the menu bar"
+name = "agent-control"
+description = "Agent Control: watch many Claude Code agents from the menu bar"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

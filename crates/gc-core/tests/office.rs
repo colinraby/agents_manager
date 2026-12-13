@@ -390,3 +390,27 @@ fn a_ticket_the_person_unlinked_is_not_linked_again_automatically() {
     records.push(app(5.0, json!({ "kind": "link_ticket", "session_id": "s1", "key": "DEV-12" })));
     assert_eq!(office(&records).desks[&1].tickets, vec!["DEV-12"], "linking by hand always works");
 }
+
+#[test]
+fn the_model_can_refine_its_own_title_as_the_work_becomes_clear() {
+    let wording = |ts, title: &str| app(ts, json!({ "kind": "wording", "session_id": "s1", "title": title }));
+    let o = office(&[
+        prompt(1.0, "s1", "can you look at exporting invoices as PDF"),
+        wording(5.0, "Invoice PDF export plan"),
+        prompt(50.0, "s1", "put the company logo on each page"),
+        wording(90.0, "Invoice PDF export with logo"),
+    ]);
+    assert_eq!(o.desks[&1].title, "Invoice PDF export with logo");
+    assert_eq!(o.desks[&1].requests.len(), 2, "the person's requests are kept so a title can cover the whole job");
+}
+
+#[test]
+fn recent_actions_are_kept_for_the_briefing() {
+    let o = office(&[
+        prompt(1.0, "s1", "Billing webhook tests"),
+        pre(2.0, "s1", "Read", "t1", json!({ "file_path": "/repo/stripe.ts" })),
+        pre(3.0, "s1", "Write", "t2", json!({ "file_path": "/repo/dispute.test.ts" })),
+    ]);
+    let actions: Vec<&str> = o.desks[&1].actions.iter().map(|a| a.text.as_str()).collect();
+    assert_eq!(actions, vec!["read stripe.ts", "write dispute.test.ts"]);
+}

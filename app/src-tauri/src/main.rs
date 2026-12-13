@@ -1,7 +1,7 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Ground Control, the app: a menu bar item, a popout of staff cards, and
+//! Agent Control, the app: a menu bar item, a popout of staff cards, and
 //! the office window, all drawn from one engine running in the background.
 
 mod dots;
@@ -160,7 +160,7 @@ async fn launch_agent(request: LaunchRequest, state: tauri::State<'_, SharedStat
     if cwd.is_empty() || task.is_empty() {
         return Err("Choose a project and describe the task.".to_string());
     }
-    // Ticket keys go into the task itself, so the agent and Ground Control
+    // Ticket keys go into the task itself, so the agent and Agent Control
     // both see them.
     let keys = find_tickets(&request.tickets.to_uppercase());
     if !keys.is_empty() {
@@ -227,7 +227,7 @@ fn open_office(app: &AppHandle, launch: bool) -> Result<(), String> {
             window.show().and_then(|_| window.set_focus()).map_err(|e| e.to_string())
         }
         None => WebviewWindowBuilder::new(app, OFFICE, WebviewUrl::App((if launch { "office.html#launch" } else { "office.html" }).into()))
-            .title("Ground Control")
+            .title("Agent Control")
             .inner_size(1280.0, 840.0)
             .min_inner_size(520.0, 480.0)
             .build()
@@ -245,7 +245,7 @@ fn open_ticket(key: String) -> Result<(), String> {
     std::process::Command::new("/usr/bin/open").arg(jira.browse_url(&key)).status().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Whether Ground Control starts when the person logs in. Off until they
+/// Whether Agent Control starts when the person logs in. Off until they
 /// turn it on.
 #[tauri::command]
 fn opens_at_login(app: AppHandle) -> bool {
@@ -369,20 +369,28 @@ fn is_dark(app: &AppHandle) -> bool {
 
 fn update_tray(app: &AppHandle, office: &Office, dark: bool) {
     let Some(tray) = app.tray_by_id(TRAY) else { return };
-    let last_desk = office.desks.keys().max().copied().unwrap_or(0);
-    let dots: Vec<Dot> = (1..=last_desk)
-        .map(|desk| match office.desks.get(&desk).map(|a| &a.state) {
-            Some(State::Waiting { .. }) => Dot::Waiting,
-            Some(State::Working) => Dot::Working,
-            Some(State::NotWorking { .. }) => Dot::NotWorking,
-            None => Dot::Open,
+    // One dot per agent, grouped by state so the lit ones sit together:
+    // finished agents on the left, then working, then waiting on the right
+    // beside the count.
+    let mut dots: Vec<Dot> = office
+        .desks
+        .values()
+        .map(|agent| match agent.state {
+            State::NotWorking { .. } => Dot::NotWorking,
+            State::Working => Dot::Working,
+            State::Waiting { .. } => Dot::Waiting,
         })
         .collect();
+    dots.sort_by_key(|dot| match dot {
+        Dot::Open | Dot::NotWorking => 0,
+        Dot::Working => 1,
+        Dot::Waiting => 2,
+    });
     let (pixels, width, height) = dots::render(&dots, dark);
     let _ = tray.set_icon(Some(Image::new_owned(pixels, width, height)));
     let counts = office.counts();
     let _ = tray.set_tooltip(Some(format!(
-        "Ground Control: {} waiting on feedback, {} working, {} not working",
+        "Agent Control: {} waiting on feedback, {} working, {} not working",
         counts.waiting, counts.working, counts.not_working
     )));
 }
@@ -583,7 +591,7 @@ fn main() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             WebviewWindowBuilder::new(app, POPOUT, WebviewUrl::App("popout.html".into()))
-                .title("Ground Control")
+                .title("Agent Control")
                 .inner_size(POPOUT_WIDTH, 420.0)
                 .decorations(false)
                 .resizable(false)
@@ -595,7 +603,7 @@ fn main() {
             let (pixels, width, height) = dots::render(&[], false);
             TrayIconBuilder::with_id(TRAY)
                 .icon(Image::new_owned(pixels, width, height))
-                .tooltip("Ground Control")
+                .tooltip("Agent Control")
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
                         toggle_popout(tray.app_handle(), rect);
@@ -638,7 +646,7 @@ fn main() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("Ground Control could not start");
+        .expect("Agent Control could not start");
 
     // Closing every window must not quit a menu bar app.
     app.run(|app, event| match event {

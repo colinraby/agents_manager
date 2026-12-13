@@ -4,7 +4,6 @@
   'use strict';
   var GC = window.GC;
   var esc = GC.esc;
-  var MIN_DESKS = 8;
 
   var last = null;
   var selected = null;      // session id of the agent in the briefing
@@ -18,7 +17,7 @@
   var DOOR = '<svg aria-hidden="true" width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M3 39V3h24v36" stroke-width="2" style="stroke:var(--ink2)"/><path d="M7 39V7l14 3v29" stroke-width="2" stroke-linejoin="round" style="stroke:var(--ink2);fill:var(--paper)"/><circle cx="17.5" cy="24" r="1.7" style="fill:var(--red)"/><path d="M0 39h30" stroke-width="2" style="stroke:var(--ink2)"/></svg>';
 
   document.getElementById('app').innerHTML =
-    '<header class="app-head">' + LOGO + '<span class="n app-name">Ground Control</span><span class="m app-counts" id="counts"></span>' +
+    '<header class="app-head">' + LOGO + '<span class="n app-name">Agent Control</span><span class="m app-counts" id="counts"></span>' +
       '<button type="button" class="launch" data-do="sheet:launch">Launch agent</button></header>' +
     '<main class="app-main"><section class="office" aria-label="The office">' +
       '<div class="door"><div class="door-h">' + DOOR + '<div><div class="n ih">Your door</div><div class="m" id="door-count" style="margin-top:2px"></div></div></div>' +
@@ -55,10 +54,6 @@
   }
 
   function deskCard(desk, a) {
-    if (!a) {
-      return '<div class="desk open"><span class="seat"><span class="mon"></span><span class="dtop"></span></span>' +
-        '<span class="m mu">Desk ' + desk + '</span><span class="tt mu">Open</span><span class="m mu">&nbsp;</span></div>';
-    }
     var on = a.session_id === selected ? ' on' : '';
     var head = '<button type="button" class="desk' + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
     var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + (a.tickets_done ? ' <span class="tdone" title="Every linked ticket is Done">\u2713</span>' : '') + '</span>';
@@ -137,7 +132,7 @@
   function brief(snapshot, byId) {
     var a = byId[selected];
     if (!a) {
-      return '<p class="n say">' + (snapshot.desks.length ? 'Pick a desk to see how that agent is doing.' : 'Every desk is open. An agent takes one the first time it works.') + '</p>';
+      return '<p class="n say">' + (snapshot.desks.length ? 'Pick a desk to see how that agent is doing.' : 'No agents yet. One takes a desk the first time it works.') + '</p>';
     }
     var tone = a.state.kind === 'waiting' ? 'var(--red)' : a.state.kind === 'working' ? 'var(--navy-text)' : 'var(--ink2)';
     var head = a.state.kind === 'waiting' ? '<span data-pre="Desk ' + a.desk + ', waiting on feedback " data-since="' + a.since + '"></span>'
@@ -152,7 +147,7 @@
       '<div style="min-width:0;flex:1"><div class="n brief-name">' + esc(a.name) + '</div>' + title + '</div></div>' +
       '<div class="mono mu">' + esc(a.project) + ', ' + esc(GC.where(a)) + ', launched ' + GC.clock(a.launched) +
       (editing === 'title' ? '' : ' · <button type="button" class="link" data-do="edit:title">Rename</button>') + '</div>' +
-      ticketsLine(a) + '</div>' + notesBlock(a) + stateCard(a);
+      ticketsLine(a) + '</div>' + notesBlock(a) + stateCard(a) + '<div class="log" id="steps"></div>';
     var next = snapshot.door.filter(function (id) { return id !== selected; })[0];
     if (next && byId[next]) {
       var n = byId[next];
@@ -212,21 +207,21 @@
       ? 'Longest wait stands first. They walk back to their desk when you answer.'
       : 'Nobody needs you. Agents line up here when they have a question or need permission.';
 
-    var lastDesk = Math.max(MIN_DESKS, snapshot.desks.reduce(function (m, a) { return Math.max(m, a.desk); }, 0));
-    var cards = [];
-    for (var desk = 1; desk <= lastDesk; desk++) {
-      var a = byDesk[desk];
-      var key = desk + ':' + (a ? a.session_id + ':' + a.state.kind : 'open');
+    // Only desks with an agent are drawn. A new desk appears when an agent
+    // first works, and goes when the agent leaves.
+    var cards = snapshot.desks.map(function (a) {
+      var key = a.desk + ':' + a.session_id + ':' + a.state.kind;
       // A robot walks in when it comes back from the door or wakes up, not
       // when its desk is merely selected.
-      cards.push({ key: key + (a && a.session_id === selected ? ':on' : ''), html: deskCard(desk, a), walk: !!a && a.state.kind === 'working' && seenDesk[desk] !== key });
-      seenDesk[desk] = key;
-    }
+      var card = { key: key + (a.session_id === selected ? ':on' : ''), html: deskCard(a.desk, a), walk: a.state.kind === 'working' && seenDesk[a.desk] !== key };
+      seenDesk[a.desk] = key;
+      return card;
+    });
+    if (!cards.length) cards.push({ key: 'empty', html: '<p class="mono back">No agents yet. One takes a desk here the first time it works.</p>' });
     GC.patch(document.getElementById('grid'), cards);
     document.getElementById('desks-h').innerHTML = '<span class="n ih">Desks</span>' +
       '<span class="m" style="color:var(--navy-text)">' + c.working + ' working</span>' +
-      '<span class="m" style="color:var(--ink2)">' + c.not_working + ' not working</span>' +
-      '<span class="m mu">' + (lastDesk - snapshot.desks.length) + ' open</span>';
+      '<span class="m" style="color:var(--ink2)">' + c.not_working + ' not working</span>';
     document.getElementById('below').innerHTML = below(snapshot);
 
     renderCalendar(snapshot.recurring || []);
@@ -240,9 +235,24 @@
       var field = document.getElementById('title-input') || document.getElementById('ticket-input');
       if (field) { field.focus(); field.select(); }
     }
+    fillSteps(byId[selected]);
     GC.fillActions(snapshot.desks);
     GC.tick();
     drawLoginLine();
+  }
+
+  // The agent's last few steps, streaming in. Filled in place so a new step
+  // does not rebuild the briefing.
+  function fillSteps(agent) {
+    var box = document.getElementById('steps');
+    if (!box) return;
+    var steps = agent ? (agent.actions || []).slice(-6) : [];
+    var html = steps.length
+      ? '<div class="m mu" style="margin-bottom:2px">Latest steps</div>' + steps.map(function (s) {
+          return '<div><span class="mono">' + GC.clock(s.ts) + '</span><span class="step">' + esc(s.text) + '</span></div>';
+        }).join('')
+      : '';
+    if (box.__html !== html) { box.__html = html; box.innerHTML = html; }
   }
 
   // ---- Opens at login ----
@@ -250,7 +260,7 @@
   function drawLoginLine() {
     var line = document.getElementById('login-line');
     if (!line || opensAtLogin === null) return;
-    line.innerHTML = 'Ground Control ' + (opensAtLogin ? 'opens when you log in. ' : 'does not open when you log in. ') +
+    line.innerHTML = 'Agent Control ' + (opensAtLogin ? 'opens when you log in. ' : 'does not open when you log in. ') +
       '<button type="button" class="link" data-do="login:' + (opensAtLogin ? 'off' : 'on') + '">' + (opensAtLogin ? 'Turn off' : 'Turn on') + '</button>';
   }
   GC.actions.login = function (want) {

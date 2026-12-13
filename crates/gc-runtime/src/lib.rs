@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Sessions Ground Control starts for itself carry this, so they are never
+/// Sessions Agent Control starts for itself carry this, so they are never
 /// shown as agents.
 pub const INTERNAL_MARK: &str = "GROUND_CONTROL_INTERNAL";
 
@@ -57,7 +57,7 @@ pub fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-/// Where Ground Control keeps its files. `GC_HOME` overrides the default.
+/// Where Agent Control keeps its files. `GC_HOME` overrides the default.
 pub fn home_dir() -> PathBuf {
     match std::env::var_os("GC_HOME") {
         Some(dir) => PathBuf::from(dir),

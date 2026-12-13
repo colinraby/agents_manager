@@ -37,7 +37,8 @@
       return '<div class="r rowbtn" role="button" tabindex="0" title="Open in ' + esc(GC.where(a)) + '" data-do="open:' + id + '">' +
         GC.bot(a.robot, 'k', 30) +
         '<span class="grow col1"><span class="el b13">' + esc(a.title) + GC.tickets(a) + '</span>' +
-        '<span class="mono el mu">' + esc(a.name) + ', <span data-act="' + id + '"></span><i class="cur" aria-hidden="true"></i></span></span>' +
+        '<span class="mono el mu">' + esc(a.name) + ' \u00b7 ' + (GC.update(a) ? esc(GC.update(a))
+          : '<span data-act="' + id + '"></span><i class="cur" aria-hidden="true"></i>') + '</span></span>' +
         '<span class="m" style="color:var(--navy-text)" data-since="' + a.since + '"></span></div>';
     }
     var label = (a.state.stopped_early ? 'stopped early ' : 'done ') + GC.clock(a.since) + (a.tickets_done ? ', all tickets done' : '');
@@ -59,7 +60,7 @@
     var c = snapshot.counts;
 
     document.getElementById('head').innerHTML =
-      '<div class="pop-h"><span class="n pop-name">Ground Control</span>' +
+      '<div class="pop-h"><span class="n pop-name">Agent Control</span>' +
       '<span class="m" style="margin-left:auto;color:var(--red)">' + (c.waiting ? c.waiting + ' waiting' : '') + '</span>' +
       '<span class="m" style="color:var(--navy-text)">' + c.working + ' working</span></div>';
 
@@ -72,7 +73,7 @@
     GC.patch(document.getElementById('list'), rest.map(function (a) { return { key: a.session_id, html: row(a) }; }));
 
     var notes = [];
-    if (!snapshot.desks.length) notes.push('Every desk is open. An agent takes one the first time it works.');
+    if (!snapshot.desks.length) notes.push('No agents yet. One appears here the first time it works.');
     if (snapshot.roll_call) {
       if (snapshot.back_room.length) notes.push(snapshot.back_room.length + ' open session' + (snapshot.back_room.length === 1 ? '' : 's') + ' in the back room');
     } else {
@@ -88,7 +89,7 @@
       (notes.length ? '<p class="mono mu pop-note">' + notes.map(esc).join('<br>') + '</p>' : '') +
       '<div class="pop-f"><button type="button" class="pf navy" data-do="launch">Launch agent</button>' +
       '<button type="button" class="pf" data-do="office">Open full window</button>' +
-      '<button type="button" class="pf slim" data-do="quit" title="Quit Ground Control">Quit</button></div>';
+      '<button type="button" class="pf slim" data-do="quit" title="Quit Agent Control">Quit</button></div>';
 
     GC.fillActions(snapshot.desks);
     GC.tick();

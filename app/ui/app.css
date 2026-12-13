@@ -79,3 +79,7 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 .desk.enter .seat .d{animation:walk-from-door .5s ease-out}
 .pop-x.enter,.pop-c.enter{animation:walk-from-desks .35s ease-out}
 @media (prefers-reduced-motion:reduce){.enter,.enter *{animation:none!important}}
+
+/* Desks keep their size however few there are. */
+.office-body .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.step{font-family:var(--mono);font-size:12px;line-height:20px;color:var(--ink2)}

@@ -35,7 +35,11 @@ Status words: **Seen** means observed in a real capture. **Docs only** means the
 | `open -a "Visual Studio Code" <folder>` did not bring up the folder's window. | VS Code's bundled command-line tool (`.../Contents/Resources/app/bin/code <folder>`) did, creating the window when there was none. Sending the link after that reached the right window. |
 | VS Code asks before a window takes the link for the first time. | "Allow 'Claude Code for VS Code' extension to open this URI?" with a "Do not ask me again" box. |
 
-Still not observed: a permission prompt answered by a person, `AskUserQuestion`, `/clear`, and anything from the Claude desktop app.
+Still not observed: a permission prompt answered by a person, `AskUserQuestion`, `/clear`, and anything from the Claude desktop app's Code tab.
+
+## The Claude desktop app's Chat and Cowork
+
+A question asked in the desktop app's Chat tab produced no events and no entry in the roll call. Chat is not Claude Code: the documentation says "In the Claude Desktop app, Claude Code is the Code tab. The app also has chat and Cowork", and describes no local API, socket, log or status endpoint for Chat or claude.ai conversations. Cowork takes its configuration from the claude.ai account, not from `~/.claude`. So chats cannot be shown as agents with any documented signal. The Code tab should report like any Claude Code session, which is still to be confirmed.
 
 ## Calling Haiku for wording
 

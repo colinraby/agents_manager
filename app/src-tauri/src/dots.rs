@@ -1,6 +1,7 @@
-//! Draws the menu bar item: one dot per desk, in desk order, and a red count
-//! of agents waiting on feedback. The point is to read the team without
-//! opening anything.
+//! Draws the menu bar item: one dot per agent and a red count of agents
+//! waiting on feedback. The caller groups the dots by state, so the lit ones
+//! sit together on the right. The point is to read the team without opening
+//! anything.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dot {
@@ -149,7 +150,7 @@ pub fn render(dots: &[Dot], dark: bool) -> (Vec<u8>, u32, u32) {
 
     let canvas = if dots.len() <= MAX_DOTS {
         // An empty office still needs something to click.
-        let placeholder = [Dot::Open; 3];
+        let placeholder = [Dot::Open; 1];
         let shown: &[Dot] = if dots.is_empty() { &placeholder } else { dots };
         let dots_width = shown.len() as f32 * step - GAP_PT;
         let count_width = if waiting > 0 { GAP_PT + 1.0 + number_width_pt(waiting) } else { 0.0 };
