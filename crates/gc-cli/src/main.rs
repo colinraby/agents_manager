@@ -20,6 +20,8 @@ const USAGE: &str = "gc, Ground Control in the terminal
   gc close <desk>         close an agent out
   gc rename <desk> <title>
   gc link <desk> <KEY>    link a Jira ticket (gc unlink to remove)
+  gc launch <folder> <task>  open VS Code on a project with a task typed in
+  gc jira [KEY ...]       check the Jira connection and look up tickets
   gc json                 print the office as JSON
   gc wording              ask the small model for any missing wording, once
   gc replay <file.jsonl>  show the office a log file produces
@@ -221,6 +223,31 @@ fn run(args: &[String]) -> Result<(), String> {
             let (office, live) = current_office(&home);
             let snapshot = gc_runtime::snapshot(&office, live.as_ref(), now());
             println!("{}", serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?);
+        }
+        "launch" => {
+            let cwd = args.get(1).ok_or("usage: gc launch <folder> <task>")?;
+            let task = args[2..].join(" ");
+            if task.trim().is_empty() {
+                return Err("usage: gc launch <folder> <task>".to_string());
+            }
+            let folder = std::fs::canonicalize(cwd).map_err(|_| format!("there is no folder at {cwd}"))?;
+            gc_runtime::launch_in_vscode(&folder.to_string_lossy(), &task, false).map_err(|e| e.to_string())?;
+            println!("VS Code has the task typed in. Press Enter there to start the agent.");
+        }
+        "jira" => {
+            let settings = gc_runtime::load_settings(&home);
+            let jira = gc_runtime::jira::Jira::from_settings(&settings)
+                .ok_or("Jira is off. Set \"jira_site\" in ~/.ground-control/settings.json and keep ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN available.")?;
+            match jira.projects() {
+                Some(keys) => println!("Projects: {}", keys.join(", ")),
+                None => return Err("Jira did not answer. Check the site address and the credentials.".to_string()),
+            }
+            for key in &args[1..] {
+                match jira.ticket(&key.to_uppercase()) {
+                    Some(ticket) => println!("{}: {} ({}) {}", key.to_uppercase(), ticket.status, ticket.category, ticket.summary),
+                    None => println!("{}: not found", key.to_uppercase()),
+                }
+            }
         }
         "wording" => {
             let (office, _) = current_office(&home);

@@ -2,6 +2,8 @@
 //! roll call, and a way to bring a session to the front. The terminal view
 //! and the app both build on this.
 
+pub mod jira;
+pub mod recurring;
 pub mod wording;
 
 use gc_core::{Agent, Office, Record};
@@ -33,11 +35,14 @@ pub struct Settings {
     /// When opening an agent, also ask VS Code to select its session tab.
     /// Off until that link is verified not to start a second copy.
     pub select_session: bool,
+    /// The Jira site to read ticket status from, such as
+    /// `https://example.atlassian.net`. Leave unset to keep Jira off.
+    pub jira_site: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { wording: true, select_session: false }
+        Settings { wording: true, select_session: false, jira_site: None }
     }
 }
 
@@ -221,6 +226,30 @@ pub fn append_app_event(home: &Path, action: Value) -> std::io::Result<()> {
     writeln!(file, "{line}")
 }
 
+/// Brings up the VS Code window for a folder, opening one if there is none.
+///
+/// This goes through VS Code's own command-line tool, which ships inside the
+/// app. `open -a` was tried first and did not reliably raise or create the
+/// folder's window, which sent a launch link to whichever window was last
+/// active.
+fn show_folder_in_vscode(cwd: &str) -> std::io::Result<()> {
+    let bundled = [
+        PathBuf::from("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"),
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join("Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"),
+    ];
+    match bundled.iter().find(|path| path.exists()) {
+        Some(cli) => Command::new(cli)
+            .arg(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|_| ()),
+        None => Command::new("/usr/bin/open").args(["-a", "Visual Studio Code", cwd]).status().map(|_| ()),
+    }
+}
+
 /// Brings an agent's session to the front.
 ///
 /// For VS Code this raises the window that has the agent's project open.
@@ -235,7 +264,7 @@ pub fn open_session(agent: &Agent, select_session: bool) -> std::io::Result<()> 
         "Terminal" => open(&["-a", "Terminal"]),
         _ => {
             if !agent.cwd.is_empty() {
-                open(&["-a", "Visual Studio Code", &agent.cwd])?;
+                show_folder_in_vscode(&agent.cwd)?;
             }
             if select_session {
                 std::thread::sleep(std::time::Duration::from_millis(700));
@@ -244,6 +273,37 @@ pub fn open_session(agent: &Agent, select_session: bool) -> std::io::Result<()> 
             Ok(())
         }
     }
+}
+
+fn percent_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() * 3);
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+/// The longest task text put into a launch link.
+const MAX_LAUNCH_CHARS: usize = 6000;
+
+/// Starts a new agent the way the person chose: VS Code opens the project
+/// with the task typed in, and they press Enter there. Nothing is sent on
+/// their behalf.
+///
+/// `window_is_open` says whether VS Code already has this folder open. A new
+/// window needs longer before it can take the link. The first time a window
+/// receives the link, VS Code asks the person to allow it.
+pub fn launch_in_vscode(cwd: &str, task: &str, window_is_open: bool) -> std::io::Result<()> {
+    let open = |args: &[&str]| Command::new("/usr/bin/open").args(args).status().map(|_| ());
+    // VS Code hands a link to its last active window, so the project's
+    // window has to be in front before the link is sent.
+    show_folder_in_vscode(cwd)?;
+    std::thread::sleep(std::time::Duration::from_millis(if window_is_open { 1500 } else { 5000 }));
+    let task: String = task.chars().take(MAX_LAUNCH_CHARS).collect();
+    open(&[&format!("vscode://anthropic.claude-code/open?prompt={}", percent_encode(&task))])
 }
 
 /// Everything a surface needs to draw, as one JSON value.
@@ -257,7 +317,17 @@ pub fn snapshot(office: &Office, live: Option<&HashMap<String, Live>>, now: f64)
     json!({
         "now": now,
         "counts": office.counts(),
-        "desks": office.desks.values().collect::<Vec<_>>(),
+        "desks": office
+            .desks
+            .values()
+            .map(|agent| {
+                let mut value = serde_json::to_value(agent).unwrap_or(Value::Null);
+                value["tickets_done"] = json!(office.tickets_done(agent));
+                value
+            })
+            .collect::<Vec<_>>(),
+        "tickets": office.tickets,
+        "projects": office.projects,
         "door": door,
         "back_room": back_room,
         "roll_call": live.is_some(),

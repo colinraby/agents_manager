@@ -7,12 +7,15 @@
 mod dots;
 
 use dots::Dot;
-use gc_core::{Agent, Office, State};
+use gc_core::describe::find_tickets;
+use gc_core::{Agent, Office, State, Ticket};
+use gc_runtime::jira::{branch_of, Jira};
+use gc_runtime::recurring::{self, Schedule, Task};
 use gc_runtime::{
     append_app_event, home_dir, load_settings, now, open_session, reconcile, roll_call, snapshot, wording, Live, LogTail,
 };
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -34,6 +37,11 @@ const WORDING_AT_ONCE: usize = 2;
 struct Shared {
     snapshot: Value,
     agents: HashMap<String, Agent>,
+    tickets: BTreeMap<String, Ticket>,
+    projects: Option<Vec<String>>,
+    /// Folders that have a live Claude Code session, so VS Code very likely
+    /// has them open already.
+    live_folders: HashSet<String>,
     popout_hidden_at: Option<Instant>,
 }
 
@@ -110,11 +118,98 @@ fn hide_popout(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn show_office(app: AppHandle) -> Result<(), String> {
-    open_office(&app)
+async fn show_office(app: AppHandle, launch: Option<bool>) -> Result<(), String> {
+    open_office(&app, launch.unwrap_or(false))
 }
 
-fn open_office(app: &AppHandle) -> Result<(), String> {
+#[derive(serde::Deserialize)]
+struct LaunchRequest {
+    cwd: String,
+    task: String,
+    #[serde(default)]
+    tickets: String,
+    /// Set to put the task on the calendar.
+    #[serde(default)]
+    repeat: Option<Schedule>,
+    #[serde(default)]
+    name: String,
+    /// False when the task is only being scheduled.
+    #[serde(default = "yes")]
+    start_now: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn start_in_vscode(cwd: &str, task: &str, shared: &SharedState) -> Result<(), String> {
+    if !std::path::Path::new(cwd).is_dir() {
+        return Err(format!("There is no folder at {cwd}."));
+    }
+    let window_is_open = shared.lock().unwrap().live_folders.contains(cwd);
+    gc_runtime::launch_in_vscode(cwd, task, window_is_open).map_err(|e| e.to_string())
+}
+
+/// Launch: VS Code opens the project with the task typed in, and the person
+/// presses Enter there. With a schedule, the task also goes on the calendar.
+#[tauri::command]
+async fn launch_agent(request: LaunchRequest, state: tauri::State<'_, SharedState>) -> Result<(), String> {
+    let cwd = request.cwd.trim().trim_end_matches('/').to_string();
+    let mut task = request.task.trim().to_string();
+    if cwd.is_empty() || task.is_empty() {
+        return Err("Choose a project and describe the task.".to_string());
+    }
+    // Ticket keys go into the task itself, so the agent and Ground Control
+    // both see them.
+    let keys = find_tickets(&request.tickets.to_uppercase());
+    if !keys.is_empty() {
+        task.push_str(&format!("\n\nJira: {}", keys.join(", ")));
+    }
+    if let Some(schedule) = request.repeat {
+        let home = home_dir();
+        let mut tasks = recurring::load(&home);
+        let name = match request.name.trim() {
+            "" => gc_core::describe::title_from_prompt(&task).unwrap_or_else(|| "Recurring task".to_string()),
+            given => given.to_string(),
+        };
+        tasks.push(Task {
+            id: format!("r{}", (now() * 1000.0) as u64),
+            name,
+            cwd: cwd.clone(),
+            prompt: task.clone(),
+            schedule,
+            created: now(),
+            last_run: request.start_now.then(now),
+        });
+        recurring::save(&home, &tasks).map_err(|e| e.to_string())?;
+    }
+    if request.start_now {
+        start_in_vscode(&cwd, &task, state.inner())?;
+    }
+    Ok(())
+}
+
+/// Runs a recurring task now, the same way Launch does, and turns its
+/// calendar card to the next date.
+#[tauri::command]
+async fn run_recurring(id: String, state: tauri::State<'_, SharedState>) -> Result<(), String> {
+    let home = home_dir();
+    let mut tasks = recurring::load(&home);
+    let task = tasks.iter_mut().find(|t| t.id == id).ok_or("That task is no longer on the calendar.")?;
+    start_in_vscode(&task.cwd, &task.prompt, state.inner())?;
+    task.last_run = Some(now());
+    recurring::save(&home, &tasks).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_recurring(id: String) -> Result<(), String> {
+    let home = home_dir();
+    let mut tasks = recurring::load(&home);
+    tasks.retain(|t| t.id != id);
+    recurring::save(&home, &tasks).map_err(|e| e.to_string())
+}
+
+fn open_office(app: &AppHandle, launch: bool) -> Result<(), String> {
     if let Some(popout) = app.get_webview_window(POPOUT) {
         let _ = popout.hide();
     }
@@ -125,9 +220,12 @@ fn open_office(app: &AppHandle) -> Result<(), String> {
     match app.get_webview_window(OFFICE) {
         Some(window) => {
             let _ = window.unminimize();
+            if launch {
+                let _ = app.emit_to(OFFICE, "launch-sheet", ());
+            }
             window.show().and_then(|_| window.set_focus()).map_err(|e| e.to_string())
         }
-        None => WebviewWindowBuilder::new(app, OFFICE, WebviewUrl::App("office.html".into()))
+        None => WebviewWindowBuilder::new(app, OFFICE, WebviewUrl::App((if launch { "office.html#launch" } else { "office.html" }).into()))
             .title("Ground Control")
             .inner_size(1280.0, 840.0)
             .min_inner_size(520.0, 480.0)
@@ -135,6 +233,15 @@ fn open_office(app: &AppHandle) -> Result<(), String> {
             .map(|_| ())
             .map_err(|e| e.to_string()),
     }
+}
+
+#[tauri::command]
+fn open_ticket(key: String) -> Result<(), String> {
+    let jira = Jira::from_settings(&load_settings(&home_dir())).ok_or("Jira is not set up.")?;
+    if !gc_runtime::jira::is_ticket_key(&key) {
+        return Err("That is not a ticket key.".to_string());
+    }
+    std::process::Command::new("/usr/bin/open").arg(jira.browse_url(&key)).status().map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -347,7 +454,8 @@ fn engine(app: AppHandle, shared: SharedState) {
             }
         }
 
-        let current = snapshot(&office, live.as_ref(), now());
+        let mut current = snapshot(&office, live.as_ref(), now());
+        current["recurring"] = json!(recurring::views(&recurring::load(&home), now()));
         let mut comparable = current.clone();
         comparable["now"] = Value::Null;
         let text = comparable.to_string();
@@ -359,12 +467,71 @@ fn engine(app: AppHandle, shared: SharedState) {
                 let mut state = shared.lock().unwrap();
                 state.snapshot = current.clone();
                 state.agents = office.desks.values().map(|a| (a.session_id.clone(), a.clone())).collect();
+                state.tickets = office.tickets.clone();
+                state.projects = office.projects.clone();
+                state.live_folders = live.iter().flat_map(|l| l.values().map(|s| s.cwd.clone())).collect();
             }
             let _ = app.emit("office", &current);
             update_tray(&app, &office, dark);
             write_status(&home, &office);
         }
         std::thread::sleep(TICK);
+    }
+}
+
+/// Keeps ticket status current, read-only. It links tickets named in an
+/// agent's git branch, and records what Jira says about every linked ticket.
+/// Everything it learns goes into the log as app records, like any other
+/// fact, so the engine stays the only place that decides what a card shows.
+fn jira_loop(shared: SharedState) {
+    let home = home_dir();
+    let mut last_full_check = Instant::now() - Duration::from_secs(3600);
+    let mut last_keys: BTreeSet<String> = BTreeSet::new();
+    loop {
+        std::thread::sleep(Duration::from_secs(5));
+        let Some(jira) = Jira::from_settings(&load_settings(&home)) else { continue };
+        let (agents, tickets, projects) = {
+            let state = shared.lock().unwrap();
+            (state.agents.values().cloned().collect::<Vec<_>>(), state.tickets.clone(), state.projects.clone())
+        };
+        let keys: BTreeSet<String> = agents.iter().flat_map(|a| a.tickets.iter().cloned()).collect();
+        // A full check runs once a minute, or at once when a ticket is linked.
+        let due = last_full_check.elapsed() > Duration::from_secs(60) || keys != last_keys;
+        if !due {
+            continue;
+        }
+        last_full_check = Instant::now();
+        last_keys = keys.clone();
+
+        let Some(projects) = projects else {
+            if let Some(found) = jira.projects() {
+                let _ = append_app_event(&home, json!({ "kind": "projects", "keys": found }));
+            }
+            last_full_check = Instant::now() - Duration::from_secs(3600); // come straight back once they are known
+            continue;
+        };
+        for agent in &agents {
+            let Some(branch) = branch_of(&agent.cwd) else { continue };
+            for key in find_tickets(&branch) {
+                let real = key.split('-').next().is_some_and(|prefix| projects.iter().any(|p| p == prefix));
+                if real && !agent.tickets.contains(&key) && !agent.unlinked.contains(&key) {
+                    let _ = append_app_event(
+                        &home,
+                        json!({ "kind": "link_ticket", "session_id": agent.session_id, "key": key, "auto": true }),
+                    );
+                }
+            }
+        }
+        for key in &keys {
+            if let Some(ticket) = jira.ticket(key) {
+                if tickets.get(key) != Some(&ticket) {
+                    let _ = append_app_event(
+                        &home,
+                        json!({ "kind": "ticket", "key": key, "summary": ticket.summary, "status": ticket.status, "category": ticket.category }),
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -385,6 +552,10 @@ fn main() {
             resize_popout,
             hide_popout,
             show_office,
+            launch_agent,
+            run_recurring,
+            remove_recurring,
+            open_ticket,
             quit
         ])
         .setup(move |app| {
@@ -427,7 +598,9 @@ fn main() {
             let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG));
 
             let handle = app.handle().clone();
+            let for_jira = for_engine.clone();
             std::thread::spawn(move || engine(handle, for_engine));
+            std::thread::spawn(move || jira_loop(for_jira));
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -456,7 +629,7 @@ fn main() {
         // Opening the app again while it is running shows the full window.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => {
-            let _ = open_office(app);
+            let _ = open_office(app, false);
         }
         _ => {}
     });

@@ -17,12 +17,15 @@
   var DOOR = '<svg aria-hidden="true" width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M3 39V3h24v36" stroke-width="2" style="stroke:var(--ink2)"/><path d="M7 39V7l14 3v29" stroke-width="2" stroke-linejoin="round" style="stroke:var(--ink2);fill:var(--paper)"/><circle cx="17.5" cy="24" r="1.7" style="fill:var(--red)"/><path d="M0 39h30" stroke-width="2" style="stroke:var(--ink2)"/></svg>';
 
   document.getElementById('app').innerHTML =
-    '<header class="app-head">' + LOGO + '<span class="n app-name">Ground Control</span><span class="m app-counts" id="counts"></span></header>' +
+    '<header class="app-head">' + LOGO + '<span class="n app-name">Ground Control</span><span class="m app-counts" id="counts"></span>' +
+      '<button type="button" class="launch" data-do="sheet:launch">Launch agent</button></header>' +
     '<main class="app-main"><section class="office" aria-label="The office">' +
       '<div class="door"><div class="door-h">' + DOOR + '<div><div class="n ih">Your door</div><div class="m" id="door-count" style="margin-top:2px"></div></div></div>' +
         '<div class="line" id="line"></div><p class="mono door-note" id="door-note"></p></div>' +
       '<div class="desks"><div class="desks-h" id="desks-h"></div><div class="grid" id="grid"></div><div id="below"></div></div>' +
-    '</section><aside class="brief" id="brief" aria-label="One on one"></aside></main>';
+      '<div class="calendar"><div class="desks-h"><span class="n ih">Calendar</span><span class="m mu" id="cal-count"></span></div>' +
+        '<div class="calwall" id="calwall"></div></div>' +
+    '</section><aside class="brief" id="brief" aria-label="One on one"></aside></main><div id="sheet"></div>';
 
   function pickDefault(snapshot) {
     if (snapshot.door.length) return snapshot.door[0];
@@ -57,7 +60,7 @@
     }
     var on = a.session_id === selected ? ' on' : '';
     var head = '<button type="button" class="desk' + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
-    var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + '</span>';
+    var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + (a.tickets_done ? ' <span class="tdone" title="Every linked ticket is Done">\u2713</span>' : '') + '</span>';
     if (a.state.kind === 'waiting') {
       return head + '<span class="ghost"></span><span class="mon"></span><span class="dtop"></span></span>' + label +
         '<span class="tt mu">' + esc(a.title) + '</span><span class="m" style="color:var(--red)">At your door</span></button>';
@@ -70,13 +73,14 @@
     }
     return head + GC.bot(a.robot, 'z', 60) + '<span class="mon"></span><span class="dtop"></span></span>' + label +
       '<span class="tt">' + esc(a.title) + '</span><span class="m" style="color:var(--ink2)">Not working</span>' +
-      '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) + ', review it</span></button>';
+      '<span class="mono el act">' + (a.state.stopped_early ? 'Stopped early ' : 'Done ') + GC.clock(a.since) +
+      (a.tickets_done ? ', all tickets done' : ', review it') + '</span></button>';
   }
 
   function notesBlock(a) {
     var from = notesFrom[a.session_id];
     var fresh = from == null ? [] : a.notes.filter(function (n) { return n.ts > from; });
-    var notes = (fresh.length ? fresh : a.notes).slice(-4);
+    var notes = (fresh.length ? fresh : a.notes).slice(-3);
     var heading = fresh.length ? 'Since you last looked' : 'Latest from ' + esc(a.name);
     var rows = notes.length
       ? notes.map(function (n) { return '<div><span class="mono">' + GC.clock(n.ts) + '</span><span>' + esc(n.text) + '</span></div>'; }).join('')
@@ -87,7 +91,10 @@
   function ticketsLine(a) {
     var id = esc(a.session_id);
     var tags = a.tickets.map(function (key) {
-      return '<span class="tk big">' + esc(key) + '<button type="button" class="x" title="Unlink ' + esc(key) + '" data-do="unlink:' + esc(key) + '">×</button></span>';
+      var info = GC.ticketInfo[key];
+      return '<span class="tk big' + GC.ticketClass(key) + '"><span role="button" tabindex="0" title="' + esc(GC.ticketTitle(key)) + '" data-do="ticket:' + esc(key) + '">' +
+        (info && info.category === 'done' ? '\u2713 ' : '') + esc(key) + (info ? ' · ' + esc(info.status) : '') + '</span>' +
+        '<button type="button" class="x" title="Unlink ' + esc(key) + '" data-do="unlink:' + esc(key) + '">×</button></span>';
     }).join('');
     var add = editing === 'ticket'
       ? '<input class="field" id="ticket-input" placeholder="APP-231" maxlength="24" autocapitalize="characters">'
@@ -120,7 +127,8 @@
     return '<div class="card-z"><div class="m" style="color:var(--ink2)">Not working: ' +
       (a.state.stopped_early ? 'stopped early' : 'finished, waiting for your review') + '</div>' +
       '<p class="n say">' + esc(summary) + '</p>' +
-      '<p class="small">' + esc(a.name) + ' stays at this desk until you close it out or close the session.</p>' +
+      '<p class="small">' + (a.tickets_done ? 'Every linked ticket is Done in Jira. Close ' + esc(a.name) + ' out when you are ready.'
+        : esc(a.name) + ' stays at this desk until you close it out or close the session.') + '</p>' +
       '<div class="row2"><button type="button" class="btn navy" data-do="open:' + id + '">Open in ' + where + '</button>' +
       '<button type="button" class="btn" data-do="close:' + id + '">Close out</button></div></div>';
   }
@@ -181,6 +189,7 @@
 
   function render(snapshot) {
     last = snapshot;
+    GC.setTickets(snapshot.tickets);
     var byId = {}, byDesk = {};
     snapshot.desks.forEach(function (a) { byId[a.session_id] = a; byDesk[a.desk] = a; });
     if (!byId[selected]) { selected = null; var first = pickDefault(snapshot); if (first) select(first); }
@@ -214,6 +223,8 @@
       '<span class="m mu">' + (lastDesk - snapshot.desks.length) + ' open</span>';
     document.getElementById('below').innerHTML = below(snapshot);
 
+    renderCalendar(snapshot.recurring || []);
+
     // The briefing is only rebuilt when its content changes, so typing in a
     // field is not interrupted by an agent's next tool call.
     var html = brief(snapshot, byId);
@@ -227,6 +238,133 @@
     GC.tick();
   }
 
+  // ---- Calendar: recurring tasks ----
+  var removing = null; // id of a task whose Remove was pressed once
+
+  function taskCard(t) {
+    var id = esc(t.id);
+    var waiting = t.state === 'due' || t.state === 'missed';
+    return '<div class="rt' + (waiting ? ' due' : '') + '">' +
+      '<div class="leaf"><b>' + esc(t.month || '') + '</b><i>' + esc(t.day == null ? '' : t.day) + '</i></div>' +
+      '<div class="rt-b"><strong>' + esc(t.name) + '</strong><span class="m mu">' + esc(t.schedule) + ' · ' + esc(t.project) + '</span>' +
+      '<p' + (waiting ? ' style="color:var(--red)"' : '') + '>' + esc(t.detail) + '</p>' +
+      '<div class="rt-s"><button type="button" class="pb' + (waiting ? ' pri' : '') + '" data-do="run:' + id + '">Run now</button>' +
+      '<button type="button" class="link" data-do="remove:' + id + '">' + (removing === t.id ? 'Press again to remove' : 'Remove') + '</button></div></div></div>';
+  }
+
+  function renderCalendar(tasks) {
+    var waiting = tasks.filter(function (t) { return t.state === 'due' || t.state === 'missed'; }).length;
+    var count = document.getElementById('cal-count');
+    count.textContent = waiting ? waiting + ' due' : tasks.length ? tasks.length + ' recurring task' + (tasks.length === 1 ? '' : 's') : 'Nothing recurring yet';
+    count.style.color = waiting ? 'var(--red)' : '';
+    var cards = tasks.map(function (t) { return { key: t.id + ':' + t.state + ':' + t.day + (removing === t.id ? ':r' : ''), html: taskCard(t) }; });
+    cards.push({ key: 'add', html: '<button type="button" class="rt add" data-do="sheet:recurring"><span class="m">Add a recurring task</span></button>' });
+    GC.patch(document.getElementById('calwall'), cards);
+  }
+
+  // ---- Launch sheet ----
+  var WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  function knownFolders() {
+    var seen = {}, folders = [];
+    var add = function (cwd) { if (cwd && !seen[cwd]) { seen[cwd] = true; folders.push(cwd); } };
+    if (last) {
+      last.desks.forEach(function (a) { add(a.cwd); });
+      (last.recurring || []).forEach(function (t) { add(t.cwd); });
+      last.back_room.forEach(function (s) { add(s.cwd.replace(/\/+$/, '')); });
+      last.closed.forEach(function (c) { add(c.agent.cwd); });
+    }
+    return folders;
+  }
+
+  function options(values, labels, chosen) {
+    return values.map(function (v, i) { return '<option value="' + esc(v) + '"' + (String(v) === String(chosen) ? ' selected' : '') + '>' + esc(labels[i]) + '</option>'; }).join('');
+  }
+
+  function openSheet(mode) {
+    var recurring = mode === 'recurring';
+    var folders = knownFolders();
+    var current = last && last.desks.filter(function (a) { return a.session_id === selected; })[0];
+    var chosen = current ? current.cwd : folders[0];
+    var names = folders.map(function (f) { return f.split('/').pop() + '  (' + f + ')'; });
+    document.getElementById('sheet').innerHTML =
+      '<div class="overlay"><form class="sheet" id="launch-form" autocomplete="off">' +
+      '<div class="n sheet-t">' + (recurring ? 'Add a recurring task' : 'Launch an agent') + '</div>' +
+      '<label class="fl"><span class="m mu">Project</span><select id="f-cwd" class="field wide">' + options(folders, names, chosen) + '<option value="">Another folder…</option></select>' +
+        '<input id="f-cwd-other" class="field wide" placeholder="/full/path/to/the/project" hidden></label>' +
+      '<label class="fl"><span class="m mu">Task</span><textarea id="f-task" class="field wide area" rows="4" placeholder="What should the agent do?"></textarea></label>' +
+      '<label class="fl"><span class="m mu">Jira tickets, if any</span><input id="f-tickets" class="field wide" placeholder="DEV-12, DEV-15"></label>' +
+      '<label class="fl"><span class="m mu">Repeat</span><span class="frow"><select id="f-repeat" class="field">' +
+        options(['once', 'weekly', 'monthly', 'monthly_weekday'], ['Just this once', 'Every week on', 'Every month on the', 'Every month on the'], recurring ? 'monthly' : 'once') + '</select>' +
+        '<select id="f-week" class="field" hidden>' + options([1, 2, 3, 4], ['first', 'second', 'third', 'fourth'], 1) + '</select>' +
+        '<select id="f-weekday" class="field" hidden>' + options([0, 1, 2, 3, 4, 5, 6], WEEKDAYS, 0) + '</select>' +
+        '<input id="f-day" class="field num" type="number" min="1" max="31" value="1" hidden><span id="f-day-note" class="mono mu" hidden>of the month</span></span></label>' +
+      '<label class="fl" id="f-name-row" hidden><span class="m mu">Name on the calendar</span><input id="f-name" class="field wide" placeholder="Invoices and invoice emails" maxlength="60"></label>' +
+      '<label class="chk" id="f-now-row" hidden><input type="checkbox" id="f-now"' + (recurring ? '' : ' checked') + '> Also start it now</label>' +
+      '<p class="small err" id="f-error" role="alert"></p>' +
+      '<div class="row2"><button type="submit" class="btn navy" id="f-submit"></button><button type="button" class="btn" data-do="sheet:close">Cancel</button></div>' +
+      '<p class="small" id="f-hint"></p></form></div>';
+    syncSheet();
+    document.getElementById('f-task').focus();
+  }
+
+  function syncSheet() {
+    var get = function (id) { return document.getElementById(id); };
+    if (!get('launch-form')) return;
+    var repeat = get('f-repeat').value;
+    get('f-cwd-other').hidden = get('f-cwd').value !== '';
+    get('f-week').hidden = repeat !== 'monthly_weekday';
+    get('f-weekday').hidden = repeat !== 'weekly' && repeat !== 'monthly_weekday';
+    get('f-day').hidden = get('f-day-note').hidden = repeat !== 'monthly';
+    get('f-name-row').hidden = get('f-now-row').hidden = repeat === 'once';
+    var now = repeat === 'once' || get('f-now').checked;
+    get('f-submit').textContent = now ? 'Open in VS Code with this task' : 'Put it on the calendar';
+    get('f-hint').textContent = now
+      ? 'VS Code opens the project with the task typed in. Press Enter there to start.'
+      : 'It will show as due on its day, with a Run now button. Nothing starts by itself yet.';
+  }
+
+  function submitSheet() {
+    var get = function (id) { return document.getElementById(id); };
+    var repeat = get('f-repeat').value;
+    var schedule = repeat === 'weekly' ? { kind: 'weekly', weekday: Number(get('f-weekday').value) }
+      : repeat === 'monthly' ? { kind: 'monthly', day: Math.min(31, Math.max(1, Number(get('f-day').value) || 1)) }
+      : repeat === 'monthly_weekday' ? { kind: 'monthly_weekday', week: Number(get('f-week').value), weekday: Number(get('f-weekday').value) }
+      : null;
+    var request = {
+      cwd: get('f-cwd').value || get('f-cwd-other').value,
+      task: get('f-task').value,
+      tickets: get('f-tickets').value,
+      repeat: schedule,
+      name: get('f-name').value,
+      start_now: repeat === 'once' || get('f-now').checked
+    };
+    var error = get('f-error');
+    if (!request.cwd.trim() || !request.task.trim()) { error.textContent = 'Choose a project and describe the task.'; return; }
+    get('f-submit').disabled = true;
+    error.textContent = '';
+    GC.invoke('launch_agent', { request: request }).then(function () {
+      document.getElementById('sheet').innerHTML = '';
+    }).catch(function (message) {
+      get('f-submit').disabled = false;
+      error.textContent = String(message);
+    });
+  }
+
+  document.addEventListener('change', function (event) { if (event.target.closest('#launch-form')) syncSheet(); });
+  document.addEventListener('submit', function (event) { if (event.target.id === 'launch-form') { event.preventDefault(); submitSheet(); } });
+
+  GC.actions.sheet = function (mode) {
+    if (mode === 'close') document.getElementById('sheet').innerHTML = '';
+    else openSheet(mode);
+  };
+  GC.actions.run = function (id) { GC.invoke('run_recurring', { id: id }); };
+  GC.actions.remove = function (id) {
+    if (removing === id) { removing = null; GC.invoke('remove_recurring', { id: id }); }
+    else { removing = id; rerender(); setTimeout(function () { if (removing === id) { removing = null; rerender(); } }, 4000); }
+  };
+  if (window.__TAURI__) window.__TAURI__.event.listen('launch-sheet', function () { openSheet('launch'); });
+
   function rerender() { if (last) render(last); }
 
   GC.actions.select = function (sessionId) { select(sessionId); rerender(); };
@@ -238,6 +376,7 @@
 
   document.addEventListener('keydown', function (event) {
     var field = event.target;
+    if (event.key === 'Escape' && document.getElementById('launch-form')) { document.getElementById('sheet').innerHTML = ''; return; }
     if (field.id !== 'title-input' && field.id !== 'ticket-input') return;
     if (event.key === 'Escape') { editing = null; rerender(); return; }
     if (event.key !== 'Enter') return;
@@ -251,4 +390,5 @@
   });
 
   GC.onOffice(render);
+  if (location.hash === '#launch') openSheet('launch');
 })();

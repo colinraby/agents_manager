@@ -22,6 +22,21 @@ Status words: **Seen** means observed in a real capture. **Docs only** means the
 | The roll call lists interactive sessions. | `claude agents --json` returns `sessionId`, `name`, `cwd`, `pid`, `kind`, `status` (`busy` or `idle`) and `startedAt` for every live session, including ones that never fired a hook. It did not return `state` or `waitingFor` for interactive sessions. |
 | `Interrupt` is not a hook event in this build. | The settings schema for 2.1.346 does not list it, so it is not registered. |
 
+## Sessions, permissions and launching (observed later the same day)
+
+| Finding | Detail |
+| --- | --- |
+| `SessionStart` | `source` was `startup` every time in VS Code, including for tabs that reopen old conversations. |
+| `SessionEnd` | `reason` was `other` every time. |
+| VS Code starts and ends short sessions constantly. | Opening a Claude Code tab starts a session, and some end within a second. Because a desk is only given on a prompt or a tool call, none of this churn reaches the office. |
+| `PermissionDenied` | Carries `tool_name`, `tool_input`, `tool_use_id` and a `reason`. Seen when auto mode's classifier refused a command, not when a person pressed Deny. |
+| `PostToolUseFailure` | Carries `error`, `is_interrupt` and `duration_ms`. |
+| The launch link goes to the last active VS Code window. | `vscode://anthropic.claude-code/open?prompt=...` typed the draft into a new Claude Code tab in whichever window was last in front, without sending it. With several windows open that was the wrong project. |
+| `open -a "Visual Studio Code" <folder>` did not bring up the folder's window. | VS Code's bundled command-line tool (`.../Contents/Resources/app/bin/code <folder>`) did, creating the window when there was none. Sending the link after that reached the right window. |
+| VS Code asks before a window takes the link for the first time. | "Allow 'Claude Code for VS Code' extension to open this URI?" with a "Do not ask me again" box. |
+
+Still not observed: a permission prompt answered by a person, `AskUserQuestion`, `/clear`, and anything from the Claude desktop app.
+
 ## Calling Haiku for wording
 
 | Finding | Detail |

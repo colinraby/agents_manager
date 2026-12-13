@@ -37,10 +37,18 @@
   ['web', 'web', 'api', 'api', 'api', 'mobile', 'docs', 'docs', 'ops'].forEach(function (project, i) {
     backRoom.push({ status: 'idle', name: project + '-' + (10 + i).toString(16), cwd: '/code/' + project });
   });
+  desks[5].tickets_done = true;
   window.GC = window.GC || {};
   window.GC.MOCK = {
     now: now, counts: { waiting: 2, working: 2, not_working: 2 }, desks: desks, door: ['s-otto', 's-ada'],
     back_room: backRoom, roll_call: true,
+    recurring: [
+      { id: 'r1', name: 'Stakeholder update email', cwd: '/code/ops', project: 'ops', schedule: 'First Monday of the month', state: 'due', detail: 'Due today', month: 'Jan', day: 4, last_run: null },
+      { id: 'r2', name: 'Invoices and invoice emails', cwd: '/code/books', project: 'books', schedule: 'Every month on the 1st', state: 'upcoming', detail: 'Next run in 28 days.', month: 'Feb', day: 1, last_run: ago(4000) },
+      { id: 'r3', name: 'Weekly Jira tidy-up', cwd: '/code/ops', project: 'ops', schedule: 'Every Friday', state: 'upcoming', detail: 'Next run in 4 days.', month: 'Jan', day: 8, last_run: ago(4000) }
+    ],
+    tickets: { 'APP-240': { summary: 'Cover billing webhooks with tests', status: 'In Progress', category: 'indeterminate' },
+               'APP-231': { summary: 'CSV export for reports', status: 'Done', category: 'done' } },
     closed: [{ agent: agent({ session_id: 's-iris', desk: 5, name: 'Iris', robot: 'otto', title: 'Update the changelog', project: 'web', since: ago(50), state: { kind: 'not_working', summary: 'Done.', stopped_early: false } }), closed_at: ago(40), reason: 'closed out by you' }]
   };
 })();

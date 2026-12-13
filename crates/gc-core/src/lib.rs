@@ -9,4 +9,4 @@ pub mod event;
 pub mod office;
 
 pub use event::{AppAction, AppEnvelope, Envelope, HookEvent, Record};
-pub use office::{Agent, Ask, Choice, Closed, Counts, Note, Office, State, TitleSource, WaitKind};
+pub use office::{Agent, Ask, Choice, Closed, Counts, Note, Office, State, Ticket, TitleSource, WaitKind};

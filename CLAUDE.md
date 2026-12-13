@@ -24,17 +24,33 @@ Read these before changing anything:
 
 | Path | What it is |
 | --- | --- |
-| `crates/gc-core` | The engine: hook events in, an office of agents out. No windows, no network. |
+| `crates/gc-core` | The engine: hook events in, an office of agents out. No windows, no network, no clock. |
+| `crates/gc-runtime` | What the engine needs from the machine: logs, the roll call, Haiku wording, Jira (read-only), recurring tasks, opening VS Code. |
 | `crates/gc-cli` | `gc`, the office in a terminal. Proves the engine against live sessions and replays logs. |
+| `app/src-tauri` | The app shell: menu bar item, windows, the background loops, the commands the interface calls. |
+| `app/ui` | The interface: plain HTML, CSS and JavaScript, no build step. `mock.js` lets the pages open in a browser with sample data. |
+| `scripts/install.sh` | Builds the app, installs it to `/Applications`, restarts it. |
 | `spikes/stage0` | The capture hook used to learn what Claude Code reports. |
 | `ground-control-handoff` | The design handoff, unmodified. |
 | `docs` | Decisions and findings. |
 
+## How a fact reaches the screen
+
+Everything the app knows is a line in a log under `~/.ground-control`: hook events in `capture/`, and app records (close-outs, renames, ticket links, Haiku wording, Jira status) in `app-events.jsonl`. `Office::apply` replays them. The app never keeps state the logs cannot rebuild, so add a new kind of fact as a new record, not as a field set from the side.
+
+## Interface rules
+
+- Text from an agent is untrusted. Put it through `GC.esc` before it goes into the page. The pages run under a content security policy with no inline scripts.
+- Cards are patched by key (`GC.patch`), and live action lines and durations are filled in place, so a tool call does not restart a robot's animation. Keep volatile text out of a card's markup.
+- To check a page without the app, open `app/ui/office.html` or `popout.html` in a browser. It loads `mock.js`.
+
 ## Commands
 
 ```sh
-cargo test                      # the state model's tests
+cargo test                      # every rule in the state model, plus scheduling and Jira guards
 cargo run -p gc-cli             # the office right now, from ~/.ground-control
-cargo run -p gc-cli -- watch    # the same, refreshed every second
-cargo run -p gc-cli -- help
+cargo run -p gc-cli -- help     # watch, backroom, close, rename, link, jira, wording, launch, replay
+./scripts/install.sh            # rebuild the app, install it to /Applications, restart it
 ```
+
+A release build must keep `strip = false` in the root `Cargo.toml`. On current macOS, stripping leaves the build's own procedural-macro libraries unloadable.

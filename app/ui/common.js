@@ -92,12 +92,30 @@
     return ask.kind === 'permission' ? 'Permission' : 'Question';
   };
 
+  // What Jira says about each linked ticket, from the latest snapshot.
+  GC.ticketInfo = {};
+  GC.setTickets = function (map) { GC.ticketInfo = map || {}; };
+  GC.ticketClass = function (key) {
+    var info = GC.ticketInfo[key];
+    if (!info) return '';
+    return info.category === 'done' ? ' s-done' : info.category === 'new' ? ' s-new' : ' s-prog';
+  };
+  GC.ticketTitle = function (key) {
+    var info = GC.ticketInfo[key];
+    return info ? info.status + ': ' + info.summary : 'Open in Jira';
+  };
   GC.tickets = function (agent) {
-    return (agent.tickets || []).map(function (key) { return '<span class="tk">' + GC.esc(key) + '</span>'; }).join('');
+    return (agent.tickets || []).map(function (key) {
+      var done = GC.ticketInfo[key] && GC.ticketInfo[key].category === 'done';
+      return '<span class="tk' + GC.ticketClass(key) + '" role="button" tabindex="0" title="' + GC.esc(GC.ticketTitle(key)) +
+        '" data-do="ticket:' + GC.esc(key) + '">' + (done ? '\u2713 ' : '') + GC.esc(key) + '</span>';
+    }).join('');
   };
 
   // One handler for every control: <button data-do="verb:argument">.
-  GC.actions = {};
+  GC.actions = {
+    ticket: function (key) { GC.invoke('open_ticket', { key: key }); }
+  };
   document.addEventListener('click', function (event) {
     var el = event.target.closest('[data-do]');
     if (!el) return;
