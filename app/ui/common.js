@@ -59,6 +59,9 @@
 
   // Replaces only the children whose markup changed, keyed by `key`.
   GC.patch = function (container, items) {
+    // After the first draw, a card that arrives is one that moved: it walks in.
+    var settled = container.__drawn === true;
+    container.__drawn = true;
     var old = new Map();
     Array.prototype.forEach.call(container.children, function (el) { old.set(el.dataset.key, el); });
     var previous = null;
@@ -72,6 +75,7 @@
         var fresh = template.content.firstElementChild;
         fresh.dataset.key = item.key;
         fresh.__html = item.html;
+        if (settled && (!el || item.walk)) fresh.classList.add('enter');
         if (el) { old.delete(item.key); el.replaceWith(fresh); }
         el = fresh;
       }
