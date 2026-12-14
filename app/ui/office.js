@@ -79,7 +79,9 @@
 
   function deskCard(desk, a) {
     var on = a.session_id === selected ? ' on' : '';
-    var head = '<button type="button" class="desk' + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
+    // A working agent's desk is lit, so working and not working read at a glance.
+    var lit = a.state.kind === 'working' ? ' lit' : '';
+    var head = '<button type="button" class="desk' + lit + on + '" data-do="select:' + esc(a.session_id) + '"><span class="seat">';
     var label = '<span class="m mu">' + desk + ' · ' + esc(a.name) + (a.tickets_done ? ' <span class="tdone" title="Every linked ticket is Done">\u2713</span>' : '') + '</span>';
     if (a.state.kind === 'waiting') {
       return head + '<span class="ghost"></span><span class="mon"></span><span class="dtop"></span></span>' + label +

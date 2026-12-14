@@ -40,6 +40,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **The agent panel can be hidden.** The owner asked to be able to close the panel on the right of the full window, to see the desks without any one agent's activity. Built and not yet confirmed: a "Hide panel" button at the top of the panel hides it and the office takes the full width. Nobody is selected while it is hidden, so no agent is counted as looked at. Picking a desk, someone at the door or a result in the review pile brings the panel back with that agent, and so does "Show agent panel" above the desks. The window remembers the choice the next time it opens.
 
+**A working desk is lit.** The owner found that a moving robot and a lit screen were not enough to tell working desks from the rest. Built and not yet confirmed: in the full window, the desk of a working agent has a lit background and a glow in the working blue. Every other desk stays plain, whether its agent is at the door, has work to review or is dormant.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.

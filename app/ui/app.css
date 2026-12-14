@@ -139,3 +139,9 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 .brief-bar .pb{white-space:nowrap}
 .brief-bar .pb:hover{background:var(--sheet)}
 .desks-h .panel-show{margin-left:auto;font-size:13px}
+
+/* A working agent's desk is lit in the working blue. Every other desk stays plain. */
+.desk.lit{background:var(--lit);border-color:var(--lit-edge);box-shadow:0 0 16px var(--lit-glow)}
+.desk.lit:not(.open):hover{background:var(--lit);filter:brightness(.97)}
+.desk.lit.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 0 16px var(--lit-glow)}
+.desk.lit .mu,.desk.lit .act{color:var(--ink2)}
