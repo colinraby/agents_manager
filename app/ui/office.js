@@ -1,5 +1,5 @@
 // The full window: your door, the desks, and a one-on-one briefing with the
-// selected agent.
+// selected agent. The briefing panel can be hidden to leave only the office.
 (function () {
   'use strict';
   var GC = window.GC;
@@ -13,6 +13,8 @@
   var showBackRoom = false;
   var briefHtml = '';
   var seenDesk = {};        // per desk: who was there and in what state, last draw
+  var panelOpen = true;     // whether the one-on-one panel is showing
+  try { panelOpen = localStorage.getItem('gc.panel') !== 'hidden'; } catch (e) { /* storage can be unavailable */ }
 
   var LOGO = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="10.5" ry="6" stroke="#f7f4ee" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="#f7f4ee"/><circle cx="20.5" cy="8.6" r="2.4" fill="#e0574b"/></svg>';
   var DOOR = '<svg aria-hidden="true" width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M3 39V3h24v36" stroke-width="2" style="stroke:var(--ink2)"/><path d="M7 39V7l14 3v29" stroke-width="2" stroke-linejoin="round" style="stroke:var(--ink2);fill:var(--paper)"/><circle cx="17.5" cy="24" r="1.7" style="fill:var(--red)"/><path d="M0 39h30" stroke-width="2" style="stroke:var(--ink2)"/></svg>';
@@ -37,7 +39,16 @@
     return working ? working.session_id : (snapshot.desks[0] ? snapshot.desks[0].session_id : null);
   }
 
+  // Hiding the panel leaves just the office. Nobody is selected then, so no
+  // agent is counted as looked at. Picking a desk brings the panel back.
+  function setPanel(open) {
+    panelOpen = open;
+    try { localStorage.setItem('gc.panel', open ? 'shown' : 'hidden'); } catch (e) { /* not remembered, still works */ }
+    if (!open) { selected = null; if (editing !== 'repo') editing = null; }
+  }
+
   function select(sessionId) {
+    if (!panelOpen) setPanel(true);
     if (selected === sessionId) return;
     selected = sessionId;
     editing = null;
@@ -183,8 +194,9 @@
 
   function brief(snapshot, byId) {
     var a = byId[selected];
+    var hide = '<button type="button" class="pb sm" title="Hide this panel and show only the office" data-do="panel:hide">Hide panel \u2715</button>';
     if (!a) {
-      return '<p class="n say">' + (snapshot.desks.length ? 'Pick a desk to see how that agent is doing.' : 'No agents yet. One takes a desk the first time it works.') + '</p>';
+      return '<div class="brief-bar"><span></span>' + hide + '</div><p class="n say">' + (snapshot.desks.length ? 'Pick a desk to see how that agent is doing.' : 'No agents yet. One takes a desk the first time it works.') + '</p>';
     }
     var review = GC.needsReview(a);
     var tone = a.state.kind === 'waiting' ? 'var(--red)' : a.state.kind === 'working' ? 'var(--navy-text)' : review ? 'var(--ink)' : 'var(--muted)';
@@ -196,7 +208,7 @@
     var title = editing === 'title'
       ? '<input class="field title" id="title-input" value="' + esc(a.title) + '" maxlength="80">'
       : '<div class="n brief-task">' + esc(a.title) + '</div>';
-    var html = '<div class="brief-h"><div class="m" style="color:' + tone + '">' + head + '</div>' +
+    var html = '<div class="brief-h"><div class="brief-bar"><div class="m" style="color:' + tone + '">' + head + '</div>' + hide + '</div>' +
       '<div class="brief-who">' + GC.bot(a.robot, robot, 84, 'margin:8px 4px 0 10px') +
       '<div style="min-width:0;flex:1"><div class="n brief-name">' + esc(a.name) + '</div>' + title + '</div></div>' +
       '<div class="mono mu pj-line">' + GC.repoTag(a) + '<span>' + esc(folderNote(a)) + esc(GC.where(a)) + ', launched ' + GC.clock(a.launched) +
@@ -251,7 +263,8 @@
     GC.setTickets(snapshot.tickets);
     var byId = {}, byDesk = {};
     snapshot.desks.forEach(function (a) { byId[a.session_id] = a; byDesk[a.desk] = a; });
-    if (!byId[selected]) { selected = null; var first = pickDefault(snapshot); if (first) select(first); }
+    if (!panelOpen) selected = null;
+    else if (!byId[selected]) { selected = null; var first = pickDefault(snapshot); if (first) select(first); }
     var c = snapshot.counts;
 
     document.getElementById('counts').innerHTML =
@@ -300,17 +313,20 @@
     document.getElementById('desks-h').innerHTML = '<span class="n ih">Desks</span>' +
       '<span class="m" style="color:var(--navy-text)">' + c.working + ' working</span>' +
       '<span class="m rv">' + c.to_review + ' to review</span>' +
-      '<span class="m mu">' + (c.not_working - c.to_review) + ' dormant</span>';
+      '<span class="m mu">' + (c.not_working - c.to_review) + ' dormant</span>' +
+      (panelOpen ? '' : '<button type="button" class="link panel-show" title="Or pick any desk" data-do="panel:show">Show agent panel</button>');
     document.getElementById('below').innerHTML = below(snapshot);
 
     renderCalendar(snapshot.recurring || []);
 
     // The briefing is only rebuilt when its content changes, so typing in a
     // field is not interrupted by an agent's next tool call.
-    var html = brief(snapshot, byId);
+    var aside = document.getElementById('brief');
+    aside.hidden = !panelOpen;
+    var html = panelOpen ? brief(snapshot, byId) : '';
     if (html !== briefHtml) {
       briefHtml = html;
-      document.getElementById('brief').innerHTML = html;
+      aside.innerHTML = html;
       var field = document.getElementById('title-input') || document.getElementById('ticket-input');
       if (field) { field.focus(); field.select(); }
     }
@@ -490,6 +506,7 @@
   };
   GC.actions.unlink = function (key) { if (selected) GC.invoke('unlink_ticket', { sessionId: selected, key: key }); };
   GC.actions.backroom = function () { showBackRoom = !showBackRoom; rerender(); };
+  GC.actions.panel = function (what) { setPanel(what === 'show'); rerender(); };
 
   document.addEventListener('keydown', function (event) {
     var field = event.target;
