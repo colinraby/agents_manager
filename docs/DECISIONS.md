@@ -44,6 +44,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **Public project, personal setup.** The owner wants the app to work fully on their own Mac, and wants the repo to stay public so that a friend can copy it and set it up on their Mac the same way. No personal information of the owner's may reach the repo. Everything personal therefore lives on the person's Mac (`~/.ground-control`, `CLAUDE.local.md`, the git identity), and the repo holds only what is the same for everyone. Setup is scripted (`scripts/install.sh`, `scripts/install-hook.py`), and `scripts/check-private.sh` refuses commits and pushes that carry personal details. `CLAUDE.md` has the working rules.
 
+**Automations report, and the app shows them.** The owner asked for work that already runs by itself on a schedule to appear with the recurring tasks, with a number for how many of its results wait for review. The number goes down as the owner deals with each one. Built and not yet confirmed: an automation writes one small report file, and the app shows it as a card on the calendar wall with the number, and as a line in the popout while the number is above zero. The menu bar stays dots only. The app never starts or stops an automation and never looks inside what it works on; counting is the automation's own job. A card says so when its automation has stopped reporting.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.

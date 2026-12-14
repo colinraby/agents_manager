@@ -262,6 +262,14 @@ fn open_office(app: &AppHandle, launch: bool) -> Result<(), String> {
     }
 }
 
+/// Opens the page an automation gave for its review. Only web links are
+/// ever kept from a report, so this cannot start a program or open a file.
+#[tauri::command]
+fn open_automation(id: String) -> Result<(), String> {
+    let link = gc_runtime::automations::link(&home_dir(), &id).ok_or("That automation gave no page to open.")?;
+    std::process::Command::new("/usr/bin/open").arg(link).status().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn open_ticket(key: String) -> Result<(), String> {
     let jira = Jira::from_settings(&load_settings(&home_dir())).ok_or("Jira is not set up.")?;
@@ -464,6 +472,10 @@ fn engine(app: AppHandle, shared: SharedState) {
     let mut settings_read = Instant::now();
 
     let mut repos = gc_runtime::repos::Recorder::default();
+    // What automations last reported. Their files are small, so they are
+    // read again every few seconds instead of on every tick.
+    let mut automations = gc_runtime::automations::load(&home);
+    let mut automations_read = Instant::now();
 
     let mut published = String::new();
     let mut published_dark = None;
@@ -517,6 +529,11 @@ fn engine(app: AppHandle, shared: SharedState) {
 
         let mut current = snapshot(&office, live.as_ref(), now());
         current["recurring"] = json!(recurring::views(&recurring::load(&home), now()));
+        if automations_read.elapsed() >= Duration::from_secs(5) {
+            automations = gc_runtime::automations::load(&home);
+            automations_read = Instant::now();
+        }
+        current["automations"] = json!(gc_runtime::automations::views(&automations, now()));
         let mut comparable = current.clone();
         comparable["now"] = Value::Null;
         let text = comparable.to_string();
@@ -620,6 +637,7 @@ fn main() {
             run_recurring,
             remove_recurring,
             open_ticket,
+            open_automation,
             opens_at_login,
             set_opens_at_login,
             quit

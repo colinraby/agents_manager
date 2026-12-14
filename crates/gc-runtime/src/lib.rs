@@ -2,6 +2,7 @@
 //! roll call, and a way to bring a session to the front. The terminal view
 //! and the app both build on this.
 
+pub mod automations;
 pub mod jira;
 pub mod recurring;
 pub mod repos;

@@ -54,6 +54,29 @@ Everything the app learns stays in `~/.ground-control` on your Mac: what your ag
 | `jira_site` | unset | Your Jira address, such as `https://example.atlassian.net`. Turns on read-only ticket status. Needs `ATLASSIAN_EMAIL` and `ATLASSIAN_API_TOKEN` in the environment or in the `env` block of your Claude Code settings. |
 | `select_session` | `false` | When opening an agent, also ask VS Code to select its session tab. Off until that link is shown not to start a second copy of a live session. |
 
+## Automations that report to the app
+
+Some work runs by itself and never needs an agent: a scheduled script that drafts replies, a nightly backup check. Agent Control does not start or stop work like that. It shows what each automation reports, as a card on the calendar wall and a line in the popout, with a number when something waits for your review.
+
+An automation reports by writing one small file each time it runs, `~/.ground-control/automations/<id>.json`:
+
+```json
+{ "name": "Inbox drafts", "to_review": 3, "unit": "drafts",
+  "checked": 1767225600, "every": 300, "open": "https://example.com/drafts" }
+```
+
+| Key | Needed | Meaning |
+| --- | --- | --- |
+| `name` | yes | Shown on the card. |
+| `to_review` | no | How many things wait for you. The card and the popout show the number. It is the automation's job to lower it as you deal with them. |
+| `unit` | no | What is counted, in the plural, such as `drafts`. |
+| `checked` | no | When the automation last checked, in seconds since 1970. Without it, the file's own time is used. |
+| `every` | no | Seconds between checks. With it, the card says so when about three checks in a row were missed. |
+| `open` | no | A web page for the review, behind the card's Open button. Only `https://` and `http://` links are accepted. |
+| `note` | no | One short line shown on the card. |
+
+Write the file in one step: write a temporary file, then rename it, so the app never reads half a report. Delete the file to take the card down. The app reads the folder every few seconds and keeps no copy. A report that is malformed or larger than 16 KB is left out.
+
 ## The terminal view
 
 ```sh
@@ -102,7 +125,7 @@ It always refuses your home folder path and common secret keys. Add your own pri
 
 - `app`: the Mac app (Tauri). `app/ui` is the interface, `app/src-tauri` the shell and background loops.
 - `crates/gc-core`: the engine and its tests. The whole state model is `Office::apply`.
-- `crates/gc-runtime`: logs, the roll call, Haiku wording, Jira, recurring tasks, opening VS Code.
+- `crates/gc-runtime`: logs, the roll call, Haiku wording, Jira, recurring tasks, automation reports, opening VS Code.
 - `crates/gc-cli`: `gc`, the office in a terminal
 - `scripts/install.sh`: build, install and start the app
 - `scripts/install-hook.py`: register the capture hook with Claude Code

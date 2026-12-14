@@ -71,6 +71,26 @@ fn tickets(agent: &Agent) -> String {
     }
 }
 
+/// What automations last reported, for the terminal view.
+fn automations(home: &Path, now: f64) -> String {
+    let reports = gc_runtime::automations::load(home);
+    if reports.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("\nAUTOMATIONS\n");
+    for report in &reports {
+        let waiting = match (report.to_review, report.unit.as_deref()) {
+            (Some(0), _) => "nothing to review".to_string(),
+            (Some(n), Some(unit)) => format!("{n} {unit} to review"),
+            (Some(n), None) => format!("{n} to review"),
+            (None, _) => String::new(),
+        };
+        let checked = if gc_runtime::automations::late(report, now) { "has not reported since" } else { "checked" };
+        out.push_str(&format!("     {} {}  {} {}\n", fit(&report.name, 40), fit(&waiting, 24), checked, clock(report.checked)));
+    }
+    out
+}
+
 fn render(office: &Office, live: Option<&HashMap<String, Live>>, now: f64) -> String {
     let mut out = String::new();
     let counts = office.counts();
@@ -174,7 +194,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match command {
         "status" => {
             let (office, live) = current_office(&home);
-            print!("{}", render(&office, live.as_ref(), now()));
+            print!("{}{}", render(&office, live.as_ref(), now()), automations(&home, now()));
         }
         "watch" => {
             let mut checked = now();
@@ -189,7 +209,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 if let Some(live) = &live {
                     reconcile(&mut office, live, checked, now());
                 }
-                print!("\x1b[2J\x1b[H{}", render(&office, live.as_ref(), now()));
+                print!("\x1b[2J\x1b[H{}{}", render(&office, live.as_ref(), now()), automations(&home, now()));
                 std::io::stdout().flush().ok();
                 std::thread::sleep(Duration::from_secs(1));
             }
