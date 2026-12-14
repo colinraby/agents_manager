@@ -12,3 +12,6 @@ captures/
 events-*.jsonl
 app-events.jsonl
 .ground-control/
+
+# The owner's private notes and links. They stay on the owner's computer.
+CLAUDE.local.md

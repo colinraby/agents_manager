@@ -12,6 +12,7 @@ Read these before changing anything:
 ## Rules
 
 - **This repo is public. Never commit real hook captures.** They contain prompts, commands and file contents. They live in `~/.ground-control/capture` and are gitignored. Tests use made-up events only.
+- **Nothing that identifies the owner's work goes in the repo.** Examples in code, tests, docs, commit messages and pull requests use made-up task names, project names, folder names and ticket keys (`DEV-12`), never the owner's real ones. Private links live in `CLAUDE.local.md`, which is gitignored. Commits use the owner's GitHub no-reply address, so check `git config user.email` before the first commit in a new clone.
 - **Hooks are report-only** (`"async": true`, no output) until the "answer from the app" stage. Show the owner the exact change to `~/.claude/settings.json` before making it, and keep a backup.
 - **Do not read session transcripts for state.** Their format is internal to Claude Code. Use hook payloads and `claude agents --json`.
 - **Re-check the Claude Code docs before relying on a hook detail.** They change often. Record what you verified in `docs/findings/`.
@@ -31,7 +32,7 @@ Read these before changing anything:
 | `app/ui` | The interface: plain HTML, CSS and JavaScript, no build step. `mock.js` lets the pages open in a browser with sample data. |
 | `scripts/install.sh` | Builds the app, installs it to `/Applications`, restarts it. |
 | `spikes/stage0` | The capture hook used to learn what Claude Code reports. |
-| `ground-control-handoff` | The design handoff, unmodified. |
+| `ground-control-handoff` | The design handoff, unmodified apart from one private link taken out. |
 | `docs` | Decisions and findings. |
 
 ## How a fact reaches the screen
