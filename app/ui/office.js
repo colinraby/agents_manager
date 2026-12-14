@@ -319,7 +319,7 @@
       (panelOpen ? '' : '<button type="button" class="link panel-show" title="Or pick any desk" data-do="panel:show">Show agent panel</button>');
     document.getElementById('below').innerHTML = below(snapshot);
 
-    renderCalendar(snapshot.recurring || []);
+    renderCalendar(snapshot.recurring || [], snapshot.automations || []);
 
     // The briefing is only rebuilt when its content changes, so typing in a
     // field is not interrupted by an agent's next tool call.
@@ -379,12 +379,33 @@
       '<button type="button" class="link" data-do="remove:' + id + '">' + (removing === t.id ? 'Press again to remove' : 'Remove') + '</button></div></div></div>';
   }
 
-  function renderCalendar(tasks) {
+  // An automation runs by itself somewhere else and reports here. Where a
+  // task has a date, its card has a tally of what waits for the person.
+  function autoCard(a) {
+    var counts = a.to_review != null;
+    var has = counts && a.to_review > 0;
+    var said = has ? GC.reviewNoun(a) + '.' : counts ? 'Nothing to review.' : '';
+    return '<div class="rt auto' + (has ? ' has' : '') + '">' +
+      '<div class="tally' + (has ? ' on' : '') + '"><b>' + (counts ? 'Review' : 'Auto') + '</b><i>' + (counts ? a.to_review : '\u21bb') + '</i></div>' +
+      '<div class="rt-b"><strong>' + esc(a.name) + '</strong><span class="m mu">Runs by itself' + (a.schedule ? ' \u00b7 ' + esc(a.schedule) : '') + '</span>' +
+      (said ? '<p' + (has ? ' class="rv"' : '') + '>' + esc(said) + '</p>' : '') +
+      (a.note ? '<p class="auto-note">' + esc(a.note) + '</p>' : '') +
+      '<span class="mono auto-at"' + (a.late ? ' style="color:var(--red)"' : '') + '>' +
+        (a.late ? 'Has not reported since ' + GC.clock(a.checked) + '. It may have stopped.' : 'Last checked ' + GC.clock(a.checked)) + '</span>' +
+      (a.can_open ? '<div class="rt-s"><button type="button" class="pb' + (has ? ' ink' : '') + '" data-do="auto:' + esc(a.id) + '">Open</button></div>' : '') +
+      '</div></div>';
+  }
+
+  function renderCalendar(tasks, autos) {
     var waiting = tasks.filter(function (t) { return t.state === 'due' || t.state === 'missed'; }).length;
-    var count = document.getElementById('cal-count');
-    count.textContent = waiting ? waiting + ' due' : tasks.length ? tasks.length + ' recurring task' + (tasks.length === 1 ? '' : 's') : 'Nothing recurring yet';
-    count.style.color = waiting ? 'var(--red)' : '';
-    var cards = tasks.map(function (t) { return { key: t.id + ':' + t.state + ':' + t.day + (removing === t.id ? ':r' : ''), html: taskCard(t) }; });
+    var toReview = autos.reduce(function (sum, a) { return sum + (a.to_review || 0); }, 0);
+    var total = tasks.length + autos.length;
+    document.getElementById('cal-count').innerHTML =
+      (waiting ? '<span style="color:var(--red)">' + waiting + ' due</span>' : '') +
+      (toReview ? '<span class="rv">' + toReview + ' to review</span>' : '') +
+      (waiting || toReview ? '' : total ? total + ' on the wall' : 'Nothing recurring yet');
+    var cards = autos.map(function (a) { return { key: 'auto:' + a.id + ':' + a.to_review + ':' + a.late + ':' + a.checked, html: autoCard(a) }; });
+    cards = cards.concat(tasks.map(function (t) { return { key: t.id + ':' + t.state + ':' + t.day + (removing === t.id ? ':r' : ''), html: taskCard(t) }; }));
     cards.push({ key: 'add', html: '<button type="button" class="rt add" data-do="sheet:recurring"><span class="m">Add a recurring task</span></button>' });
     GC.patch(document.getElementById('calwall'), cards);
   }

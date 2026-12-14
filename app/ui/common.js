@@ -166,8 +166,15 @@
   };
 
   // One handler for every control: <button data-do="verb:argument">.
+  // What an automation says is waiting on the person: "Drafts to review".
+  GC.reviewNoun = function (automation) {
+    var unit = automation.unit ? automation.unit.charAt(0).toUpperCase() + automation.unit.slice(1) + ' to review' : 'To review';
+    return unit;
+  };
+
   GC.actions = {
-    ticket: function (key) { GC.invoke('open_ticket', { key: key }); }
+    ticket: function (key) { GC.invoke('open_ticket', { key: key }); },
+    auto: function (id) { GC.invoke('open_automation', { id: id }); }
   };
   document.addEventListener('click', function (event) {
     var el = event.target.closest('[data-do]');

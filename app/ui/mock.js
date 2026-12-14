@@ -46,6 +46,10 @@
   window.GC.MOCK = {
     now: now, counts: { waiting: 2, working: 2, not_working: 2, to_review: 1 }, desks: desks, door: ['s-otto', 's-ada'], review: ['s-wren'],
     back_room: backRoom, roll_call: true,
+    automations: [
+      { id: 'inbox-drafts', name: 'Inbox drafts', to_review: 3, unit: 'drafts', checked: ago(2), schedule: 'Every 5 minutes', late: false, can_open: true, note: null },
+      { id: 'nightly-backup', name: 'Nightly backup check', to_review: null, unit: null, checked: ago(600), schedule: 'Every day', late: false, can_open: false, note: 'All 4 folders copied.' }
+    ],
     recurring: [
       { id: 'r1', name: 'Stakeholder update email', cwd: '/code/ops', project: 'ops', schedule: 'First Monday of the month', state: 'due', detail: 'Due today', month: 'Jan', day: 4, last_run: null },
       { id: 'r2', name: 'Invoices and invoice emails', cwd: '/code/books', project: 'books', schedule: 'Every month on the 1st', state: 'upcoming', detail: 'Next run in 28 days.', month: 'Feb', day: 1, last_run: ago(4000) },

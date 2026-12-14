@@ -94,7 +94,13 @@
       notes.push('Claude Code’s session list is unavailable, so closed sessions may linger.');
     }
     var due = (snapshot.recurring || []).filter(function (t) { return t.state === 'due' || t.state === 'missed'; });
+    var reviewing = (snapshot.automations || []).filter(function (a) { return a.to_review > 0; });
     document.getElementById('foot').innerHTML =
+      reviewing.map(function (a) {
+        return '<div class="pop-due auto"><b class="tally-s">' + a.to_review + '</b><span class="grow el">' + esc(a.name) + '</span>' +
+          '<span class="m rv">' + esc(GC.reviewNoun(a)) + (a.late ? ', as of ' + GC.clock(a.checked) : '') + '</span>' +
+          (a.can_open ? '<button type="button" class="pb sm ink" data-do="auto:' + esc(a.id) + '">Open</button>' : '') + '</div>';
+      }).join('') +
       due.map(function (t) {
         return '<div class="pop-due"><span aria-hidden="true">\u21bb</span><span class="grow el">' + esc(t.name) + '</span>' +
           '<span class="m" style="color:var(--red)">' + (t.state === 'due' ? 'Due today' : 'Missed') + '</span>' +
