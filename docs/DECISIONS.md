@@ -42,6 +42,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **A working desk is lit.** The owner found that a moving robot and a lit screen were not enough to tell working desks from the rest. Built and not yet confirmed: in the full window, the desk of a working agent has a lit background and a glow in the working blue. Every other desk stays plain, whether its agent is at the door, has work to review or is dormant.
 
+**Public project, personal setup.** The owner wants the app to work fully on their own Mac, and wants the repo to stay public so that a friend can copy it and set it up on their Mac the same way. No personal information of the owner's may reach the repo. Everything personal therefore lives on the person's Mac (`~/.ground-control`, `CLAUDE.local.md`, the git identity), and the repo holds only what is the same for everyone. Setup is scripted (`scripts/install.sh`, `scripts/install-hook.py`), and `scripts/check-private.sh` refuses commits and pushes that carry personal details. `CLAUDE.md` has the working rules.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.

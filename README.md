@@ -21,15 +21,28 @@ Usable day to day for watching agents. It does not yet answer for you.
 
 ## Install
 
-Requires macOS, Rust, Node, and Claude Code.
+Requires macOS, Rust, Node, Python 3, VS Code and a recent Claude Code (built against 2.1.346).
+
+**1. Build and start the app.**
 
 ```sh
 ./scripts/install.sh
 ```
 
-That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar, one per agent: red is waiting on feedback, navy is working, a half-filled navy dot has finished and waits for your review, and a grey ring is dormant. Active agents sit together on the right. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots. Opening the app again shows the full window.
+That builds the app, puts it in `/Applications`, and starts it. Look for a row of dots in the menu bar, one per agent: red is waiting on feedback, navy is working, a half-filled navy dot has finished and waits for your review, and a grey ring is dormant. Active agents sit together on the right. Control-Option-G opens the popout from anywhere, which helps when the menu bar is too full to show the dots.
 
-The app needs the capture hook from `spikes/stage0` in your Claude Code settings. It does not install it for you yet.
+**2. Let the app hear from Claude Code.**
+
+```sh
+python3 scripts/install-hook.py            # shows what it would change
+python3 scripts/install-hook.py --apply    # backs up your settings, then makes the change
+```
+
+This copies a small report-only hook to `~/.ground-control` and registers it in `~/.claude/settings.json` for the events the app listens to. It keeps your other settings and hooks, and `--remove` takes it out again. An agent gets a desk the first time it works after this.
+
+**3. Optional: turn on Jira ticket status** with the `jira_site` setting below.
+
+Everything the app learns stays in `~/.ground-control` on your Mac: what your agents reported, the names and colours you give your projects, your settings. None of it is in this repo, so your copy is set up the same way as anyone else's and holds only your own details.
 
 ### Settings
 
@@ -73,6 +86,18 @@ Claude Code reports events through [hooks](https://code.claude.com/docs/en/hooks
 
 Everything stays on your Mac. Captures hold prompts, commands and file contents, so they are never committed here.
 
+## Changing the code
+
+This is a public repo, so nothing personal belongs in it: no real task names, project or folder names, ticket keys, home folder paths, email addresses or captures. Examples use made-up ones.
+
+A guard checks this before every commit and push. Turn it on once in your clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+It always refuses your home folder path and common secret keys. Add your own private words, one pattern per line, to `~/.ground-control/private-terms.txt`: your email address, your projects, your clients, your ticket prefixes. That file stays on your Mac. To check by hand, run `scripts/check-private.sh` for what is staged, or `scripts/check-private.sh --all` for the whole history.
+
 ## Where things are
 
 - `app`: the Mac app (Tauri). `app/ui` is the interface, `app/src-tauri` the shell and background loops.
@@ -80,6 +105,8 @@ Everything stays on your Mac. Captures hold prompts, commands and file contents,
 - `crates/gc-runtime`: logs, the roll call, Haiku wording, Jira, recurring tasks, opening VS Code.
 - `crates/gc-cli`: `gc`, the office in a terminal
 - `scripts/install.sh`: build, install and start the app
+- `scripts/install-hook.py`: register the capture hook with Claude Code
+- `scripts/check-private.sh` and `.githooks`: keep personal details out of commits
 - `spikes/stage0`: the capture hook
 - `docs/DECISIONS.md`: what has been decided
 - `docs/findings/stage-0.md`: what Claude Code reports, as observed

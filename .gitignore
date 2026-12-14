@@ -15,3 +15,6 @@ app-events.jsonl
 
 # The owner's private notes and links. They stay on the owner's computer.
 CLAUDE.local.md
+
+# Your own private words for scripts/check-private.sh. Keep this file out of the repo.
+private-terms.txt
