@@ -132,3 +132,10 @@ select.field{height:36px;font:500 13px/1 var(--ui)}
 .ti{display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px;background:var(--sheet);border:1px solid var(--rule2);border-left:3px solid var(--ink2);text-align:left}
 .ti.on{border-color:var(--ink)}
 .ti:hover{background:var(--paper)}
+
+/* The one-on-one panel can be hidden, which leaves only the office. */
+.brief[hidden]{display:none}
+.brief-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.brief-bar .pb{white-space:nowrap}
+.brief-bar .pb:hover{background:var(--sheet)}
+.desks-h .panel-show{margin-left:auto;font-size:13px}

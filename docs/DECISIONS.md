@@ -38,6 +38,8 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **Finished work waits for review.** The owner asked for a difference between an agent whose result still needs a look and one that is simply parked. Built and not yet confirmed: when an agent finishes, it is "to review" until the owner marks it reviewed. Then it is dormant at its desk, possibly for days, until it is given more work or closed out. Every new result starts unreviewed. Only the owner marks a result reviewed; opening the session does not. Review is shown in plain ink in the windows, so red still means an agent is blocked on an answer. In the menu bar it is a dot half filled with the working blue; the owner found a white half too hard to see. "Not working" from the handoff now covers both forms.
 
+**The agent panel can be hidden.** The owner asked to be able to close the panel on the right of the full window, to see the desks without any one agent's activity. Built and not yet confirmed: a "Hide panel" button at the top of the panel hides it and the office takes the full width. Nobody is selected while it is hidden, so no agent is counted as looked at. Picking a desk, someone at the door or a result in the review pile brings the panel back with that agent, and so does "Show agent panel" above the desks. The window remembers the choice the next time it opens.
+
 ## From the handoff, confirmed earlier
 
 - Three states: Working, Waiting on feedback, Not working.
