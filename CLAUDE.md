@@ -9,10 +9,36 @@ Read these before changing anything:
 - `ground-control-handoff/HANDOFF.md`: the original brief. Where it disagrees with `docs/DECISIONS.md`, the decisions win.
 - The plan, with a clickable mock and the build stages: a private page of the owner's. Its link is in `CLAUDE.local.md`, which is kept out of the repo.
 
+## Public project, personal setup
+
+The owner wants two things at once. Both are requirements, and neither gives way to the other:
+
+1. **The app works fully on the owner's own Mac.**
+2. **The repo stays public, and a friend can copy it and set it up on their Mac the same way**, with none of the owner's personal information in it.
+
+So everything is split in two:
+
+| Goes in the repo | Stays on the person's Mac |
+| --- | --- |
+| Code, tests, docs, the hook script, the setup scripts | `~/.ground-control`: captures, app records, `settings.json`, `private-terms.txt` |
+| Examples with made-up task names, folders and ticket keys (`DEV-12`) | Real task names, project and folder names, ticket prefixes, people, clients |
+| The name of each setting and its default | Its value: the Jira address, credentials, project names and colours |
+| | `CLAUDE.local.md`: private links and notes |
+| | The git identity: commits here use a GitHub no-reply address |
+
+What follows from that:
+
+- **Anything that differs from person to person is a setting or a record, never a constant in code.** It is read from `~/.ground-control/settings.json` or from the logs, and each new key is documented in `README.md`.
+- **Never rely on something only the owner's Mac has**: a path, where a tool is installed, an account. If setup needs a step on the person's Mac, put it in a script under `scripts/` and in the README's Install section, so a new person can follow it. `scripts/install-hook.py` is the example.
+- **Changes go to `origin`, the public repo, through pull requests.** The owner also has a private archive of the first history. Never push there, and never copy from it.
+- **In a new clone, before the first commit**: run `git config core.hooksPath .githooks`, and check that `git config user.email` is a no-reply address.
+- **`scripts/check-private.sh` guards the door.** The git hooks run it before every commit and push. It refuses the home folder path, secret keys, and every pattern in `~/.ground-control/private-terms.txt`, in changes, file names, commit messages and author addresses. When the owner mentions a new project, client, person or ticket prefix, add it to that file. Never copy those words into the repo, a commit message, a pull request or a test.
+- **Pull request text is not checked by the hooks.** Read it against the same rule before posting.
+
 ## Rules
 
 - **This repo is public. Never commit real hook captures.** They contain prompts, commands and file contents. They live in `~/.ground-control/capture` and are gitignored. Tests use made-up events only.
-- **Nothing that identifies the owner's work goes in the repo.** Examples in code, tests, docs, commit messages and pull requests use made-up task names, project names, folder names and ticket keys (`DEV-12`), never the owner's real ones. Private links live in `CLAUDE.local.md`, which is gitignored. Commits use the owner's GitHub no-reply address, so check `git config user.email` before the first commit in a new clone.
+- **Nothing that identifies the owner's work goes in the repo.** See "Public project, personal setup" above.
 - **Hooks are report-only** (`"async": true`, no output) until the "answer from the app" stage. Show the owner the exact change to `~/.claude/settings.json` before making it, and keep a backup.
 - **Do not read session transcripts for state.** Their format is internal to Claude Code. Use hook payloads and `claude agents --json`.
 - **Re-check the Claude Code docs before relying on a hook detail.** They change often. Record what you verified in `docs/findings/`.
@@ -31,6 +57,8 @@ Read these before changing anything:
 | `app/src-tauri` | The app shell: menu bar item, windows, the background loops, the commands the interface calls. |
 | `app/ui` | The interface: plain HTML, CSS and JavaScript, no build step. `mock.js` lets the pages open in a browser with sample data. |
 | `scripts/install.sh` | Builds the app, installs it to `/Applications`, restarts it. |
+| `scripts/install-hook.py` | Registers the capture hook in a person's Claude Code settings. Shows the change first and keeps a backup. |
+| `scripts/check-private.sh`, `.githooks` | The guard that keeps personal details out of commits and pushes. |
 | `spikes/stage0` | The capture hook used to learn what Claude Code reports. |
 | `ground-control-handoff` | The design handoff, unmodified apart from one private link taken out. |
 | `docs` | Decisions and findings. |

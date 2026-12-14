@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refuses a push whose commits carry personal details: changes, messages or
+# author addresses. See scripts/check-private.sh.
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    "$root/scripts/check-private.sh" --quiet "$remote_sha..$local_sha" || status=1
+  else
+    "$root/scripts/check-private.sh" --quiet "$local_sha" --not "--remotes=$1" || status=1
+  fi
+done
+exit $status

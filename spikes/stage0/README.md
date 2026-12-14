@@ -8,22 +8,33 @@
 
 ## Install
 
+From the repo root:
+
+```sh
+python3 scripts/install-hook.py            # shows what it would change
+python3 scripts/install-hook.py --apply    # backs up your settings, then makes the change
+```
+
+It registers the hook for every event the app listens to and leaves your other settings alone.
+
+### By hand
+
 1. Copy the script somewhere stable: `cp capture-hook.py ~/.ground-control/capture-hook.py`
 2. Back up `~/.claude/settings.json`.
 3. Add this entry under `hooks` for each event you want, with your own home path:
 
 ```json
-"PreToolUse": [{ "hooks": [{ "type": "command", "command": "/usr/local/bin/python3",
+"PreToolUse": [{ "hooks": [{ "type": "command", "command": "/usr/bin/python3",
   "args": ["-I", "/Users/you/.ground-control/capture-hook.py"], "async": true, "timeout": 10 }] }]
 ```
 
-Events registered on the owner's machine: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure`, `SubagentStart`, `SubagentStop`, `Elicitation`, `ElicitationResult`, `PreCompact`, `PostCompact`, `MessageDisplay`.
+Events the app listens to: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure`, `SubagentStart`, `SubagentStop`, `Elicitation`, `ElicitationResult`, `PreCompact`, `PostCompact`, `MessageDisplay`.
 
 Running sessions pick the change up without a restart.
 
 ## Remove
 
-Delete the `hooks` block from `~/.claude/settings.json`, or restore the backup. Delete `~/.ground-control` to remove the captures.
+Run `python3 scripts/install-hook.py --remove`, or restore the backup. Delete `~/.ground-control` to remove the captures.
 
 ## Look at what was captured
 
