@@ -364,27 +364,49 @@ impl Office {
         counts
     }
 
+    /// The lowest desk number nobody is sitting at.
+    fn free_desk(&self) -> u32 {
+        (1u32..).find(|d| !self.desks.contains_key(d)).expect("desk numbers are unbounded")
+    }
+
+    /// The first name nobody on the floor is using, as a place in `NAMES`.
+    /// Names only repeat once every one of them is taken.
+    fn free_name(&self) -> usize {
+        (0..NAMES.len())
+            .find(|i| !self.desks.values().any(|a| a.name == NAMES[*i]))
+            .unwrap_or(self.desks.len() % NAMES.len())
+    }
+
+    /// Takes an agent that left out of the closed list, ready for a desk.
+    /// It keeps its title and tickets. It keeps its name and robot too,
+    /// unless an agent on the floor took the name while it was away: then it
+    /// gets a free one, so two agents are never called the same.
+    fn bring_back(&mut self, index: usize) -> Agent {
+        let mut agent = self.closed.remove(index).agent;
+        agent.desk = self.free_desk();
+        if self.desks.values().any(|a| a.name == agent.name) {
+            let free = self.free_name();
+            agent.name = NAMES[free].to_string();
+            agent.robot = ROBOTS[free % ROBOTS.len()].to_string();
+        }
+        agent
+    }
+
     /// Gives a session a desk the first time it works. A session that left
-    /// and comes back keeps its name, robot, title and tickets.
+    /// and comes back is the same agent: see `bring_back`.
     fn seat(&mut self, session_id: &str, env: &Envelope) -> &mut Agent {
         if let Some(desk) = self.desk_of(session_id) {
             return self.desks.get_mut(&desk).expect("desk_of returned an occupied desk");
         }
-        let desk = (1u32..).find(|d| !self.desks.contains_key(d)).expect("desk numbers are unbounded");
         let agent = match self.closed.iter().rposition(|c| c.agent.session_id == session_id) {
-            Some(index) => {
-                let mut agent = self.closed.remove(index).agent;
-                agent.desk = desk;
-                agent
-            }
+            Some(index) => self.bring_back(index),
             None => {
-                let free_name = (0..NAMES.len()).find(|i| !self.desks.values().any(|a| a.name == NAMES[*i]));
-                let index = free_name.unwrap_or(self.desks.len() % NAMES.len());
+                let index = self.free_name();
                 let cwd = env.event.str("cwd").unwrap_or("").to_string();
                 let project = project_of(&cwd);
                 Agent {
                     session_id: session_id.to_string(),
-                    desk,
+                    desk: self.free_desk(),
                     name: NAMES[index].to_string(),
                     robot: ROBOTS[index % ROBOTS.len()].to_string(),
                     title: if project.is_empty() { "New task".to_string() } else { project.clone() },
@@ -413,7 +435,7 @@ impl Office {
                 }
             }
         };
-        self.desks.entry(desk).or_insert(agent)
+        self.desks.entry(agent.desk).or_insert(agent)
     }
 
     /// Puts an agent back at a desk when its session starts again after
@@ -429,9 +451,7 @@ impl Office {
         if self.closed[index].reason == CLOSED_OUT {
             return;
         }
-        let desk = (1u32..).find(|d| !self.desks.contains_key(d)).expect("desk numbers are unbounded");
-        let mut agent = self.closed.remove(index).agent;
-        agent.desk = desk;
+        let mut agent = self.bring_back(index);
         // A turn that was running did not survive the restart, and neither
         // did a permission prompt or a set of answer buttons. A question the
         // turn ended on is still waiting for its answer.
@@ -445,7 +465,7 @@ impl Office {
             agent.set(State::NotWorking { summary, stopped_early: true }, ts);
             agent.action.clear();
         }
-        self.desks.insert(desk, agent);
+        self.desks.insert(agent.desk, agent);
     }
 
     /// Frees an agent's desk. Returns false if it was not on the floor.
