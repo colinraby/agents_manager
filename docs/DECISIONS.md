@@ -18,7 +18,7 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **Approved to build.** Work through the plan's stages and check in only when something is needed.
 
-**When an agent leaves its desk.** An agent leaves when its Claude Code session closes, or when it is closed out by hand. Jira never closes an agent. This replaces the handoff's rule that a Jira-linked agent closes itself when its tickets are Done.
+**When an agent leaves its desk.** An agent leaves when its Claude Code session closes, or when it is closed out by hand. Jira never closes an agent. This replaces the handoff's rule that a Jira-linked agent closes itself when its tickets are Done. The owner found that open sessions in the Claude desktop app were missing from the office. Built and not yet confirmed: a session that ends and then starts again under the same id has not left. This is what every session does when the Claude desktop app restarts or a VS Code window reloads. The agent comes back to a desk as it was, so a result still waits for review and a dormant agent stays dormant. A turn that was running when the session ended is shown as stopped early. An agent closed out by hand stays closed until it works again.
 
 **Jira tickets.** Most agents are tied to one Jira ticket, and some to several. When every ticket linked to an agent is Done, the agent shows a tickets-done mark. One ticket closing must not change anything on its own.
 

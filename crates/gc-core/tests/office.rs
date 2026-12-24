@@ -241,6 +241,77 @@ fn closing_the_session_frees_the_desk_and_a_returning_session_keeps_its_identity
 }
 
 #[test]
+fn a_session_that_restarts_comes_back_to_a_desk_as_it_was() {
+    // The app a session runs in restarts: every session ends, then starts
+    // again under the same id a few seconds later.
+    let mut records = vec![
+        prompt(1.0, "s1", "Fix APP-231 export"),
+        prompt(2.0, "s2", "Second task"),
+        hook(50.0, "s1", "Stop", json!({ "last_assistant_message": "I fixed the export and opened a pull request." })),
+        app(60.0, json!({ "kind": "reviewed", "session_id": "s1" })),
+        hook(70.0, "s2", "Stop", json!({ "last_assistant_message": "The second task is done." })),
+        prompt(80.0, "s3", "Third task"),
+        hook(100.0, "s1", "SessionEnd", json!({ "reason": "other" })),
+        hook(100.0, "s2", "SessionEnd", json!({ "reason": "other" })),
+        hook(100.0, "s3", "SessionEnd", json!({ "reason": "other" })),
+    ];
+    assert!(office(&records).desks.is_empty(), "until they start again, they have left");
+
+    for session in ["s1", "s2", "s3"] {
+        records.push(hook(110.0, session, "SessionStart", json!({ "source": "resume" })));
+    }
+    let o = office(&records);
+    assert!(o.closed.is_empty());
+
+    let dormant = o.agent("s1").expect("s1 is back");
+    assert_eq!((dormant.name.as_str(), dormant.title.as_str()), ("Otto", "Fix APP-231 export"));
+    assert_eq!(dormant.tickets, vec!["APP-231"]);
+    assert_eq!(dormant.reviewed, Some(60.0), "a result the person reviewed stays reviewed");
+    assert_eq!(dormant.since, 50.0, "and it has been done since it finished, not since the restart");
+
+    let unreviewed = o.agent("s2").expect("s2 is back");
+    assert!(unreviewed.needs_review(), "a result nobody has looked at still waits for review");
+
+    let cut_off = o.agent("s3").expect("s3 is back");
+    assert!(
+        matches!(&cut_off.state, State::NotWorking { stopped_early: true, .. }),
+        "a turn that was running did not survive the restart"
+    );
+    assert_eq!(cut_off.since, 110.0);
+    assert!(cut_off.needs_review());
+}
+
+#[test]
+fn a_question_the_turn_ended_on_survives_a_restart() {
+    let o = office(&[
+        prompt(1.0, "s1", "Plan the migration"),
+        hook(50.0, "s1", "Stop", json!({ "last_assistant_message": "I drafted the plan.\n\nShould I start with the users table?" })),
+        hook(100.0, "s1", "SessionEnd", json!({ "reason": "other" })),
+        hook(110.0, "s1", "SessionStart", json!({ "source": "resume" })),
+    ]);
+    let agent = o.agent("s1").expect("s1 is back");
+    assert!(agent.is_waiting(), "it is still waiting on the answer");
+    assert_eq!(agent.since, 50.0);
+}
+
+#[test]
+fn an_agent_the_person_closed_out_does_not_come_back_on_a_restart() {
+    let mut records = vec![
+        prompt(1.0, "s1", "First task"),
+        hook(50.0, "s1", "Stop", json!({ "last_assistant_message": "Done." })),
+        app(60.0, json!({ "kind": "close_out", "session_id": "s1" })),
+        hook(100.0, "s1", "SessionEnd", json!({ "reason": "other" })),
+        hook(110.0, "s1", "SessionStart", json!({ "source": "resume" })),
+    ];
+    let o = office(&records);
+    assert!(o.desks.is_empty(), "closing out is the person's decision, and a restart does not undo it");
+    assert_eq!(o.closed[0].reason, "closed out by you");
+
+    records.push(prompt(200.0, "s1", "One more thing"));
+    assert_eq!(office(&records).agent("s1").expect("it works again, so it is seated").name, "Otto");
+}
+
+#[test]
 fn close_out_rename_and_tickets_are_the_persons_own_records() {
     let o = office(&[
         prompt(1.0, "s1", "Something vague"),

@@ -10,7 +10,7 @@ Usable day to day for watching agents. It does not yet answer for you.
 
 | Stage | What | State |
 | --- | --- | --- |
-| 0 | Listen: capture what Claude Code really reports | Done for VS Code. The Claude desktop app is not yet observed. |
+| 0 | Listen: capture what Claude Code really reports | Done for VS Code and for the Code tab of the Claude desktop app. The app's Chat and Cowork tabs report nothing. |
 | 1 | The engine: hook events in, a list of agents out | Done |
 | 2 | Menu bar item and popout | Done |
 | 3 | The office (full window) | Done, except the walk animation |
