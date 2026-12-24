@@ -29,6 +29,8 @@ const MAX_REQUESTS: usize = 6;
 const MAX_REQUEST_CHARS: usize = 400;
 const MAX_PROMPT_CHARS: usize = 1500;
 const MAX_MESSAGE_CHARS: usize = 3000;
+/// Why an agent is off the floor when the person closed it out by hand.
+const CLOSED_OUT: &str = "closed out by you";
 
 /// Where an agent's title came from. A better source replaces a worse one,
 /// and nothing replaces a title the person typed.
@@ -414,6 +416,38 @@ impl Office {
         self.desks.entry(desk).or_insert(agent)
     }
 
+    /// Puts an agent back at a desk when its session starts again after
+    /// ending by itself: the app it runs in restarted, or its window
+    /// reloaded. It comes back as it was, so a result still waits for review
+    /// and a dormant agent stays dormant. An agent the person closed out
+    /// stays closed until it works again.
+    fn come_back(&mut self, session_id: &str, ts: f64) {
+        if self.desk_of(session_id).is_some() {
+            return;
+        }
+        let Some(index) = self.closed.iter().rposition(|c| c.agent.session_id == session_id) else { return };
+        if self.closed[index].reason == CLOSED_OUT {
+            return;
+        }
+        let desk = (1u32..).find(|d| !self.desks.contains_key(d)).expect("desk numbers are unbounded");
+        let mut agent = self.closed.remove(index).agent;
+        agent.desk = desk;
+        // A turn that was running did not survive the restart, and neither
+        // did a permission prompt or a set of answer buttons. A question the
+        // turn ended on is still waiting for its answer.
+        let cut_off = match &agent.state {
+            State::Working => true,
+            State::Waiting { ask } => !ask.plain_text,
+            State::NotWorking { .. } => false,
+        };
+        if cut_off {
+            let summary = "The session restarted before this turn finished.".to_string();
+            agent.set(State::NotWorking { summary, stopped_early: true }, ts);
+            agent.action.clear();
+        }
+        self.desks.insert(desk, agent);
+    }
+
     /// Frees an agent's desk. Returns false if it was not on the floor.
     pub fn close(&mut self, session_id: &str, ts: f64, reason: &str) -> bool {
         match self.desk_of(session_id) {
@@ -447,7 +481,7 @@ impl Office {
     fn apply_app(&mut self, action: &AppAction, ts: f64) {
         match action {
             AppAction::CloseOut { session_id } => {
-                self.close(session_id, ts, "closed out by you");
+                self.close(session_id, ts, CLOSED_OUT);
             }
             AppAction::Rename { session_id, title } => {
                 if let Some(agent) = self.agent_mut(session_id) {
@@ -801,6 +835,9 @@ impl Office {
                     }
                 }
             }
+            // A session that ended and starts again is the same agent back.
+            // One that has never worked still gets no desk from this.
+            "SessionStart" => self.come_back(&session_id, ts),
             // An agent leaves its desk when its session closes.
             "SessionEnd" => {
                 let reason = event.str("reason").unwrap_or("other");
