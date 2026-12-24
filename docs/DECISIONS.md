@@ -20,6 +20,10 @@ Decisions made by the owner. Newest first. Each one is a requirement until a lat
 
 **When an agent leaves its desk.** An agent leaves when its Claude Code session closes, or when it is closed out by hand. Jira never closes an agent. This replaces the handoff's rule that a Jira-linked agent closes itself when its tickets are Done. The owner found that open sessions in the Claude desktop app were missing from the office. Built and not yet confirmed: a session that ends and then starts again under the same id has not left. This is what every session does when the Claude desktop app restarts or a VS Code window reloads. The agent comes back to a desk as it was, so a result still waits for review and a dormant agent stays dormant. A turn that was running when the session ended is shown as stopped early. An agent closed out by hand stays closed until it works again.
 
+**No two agents share a name.** An agent that left and comes back keeps its name and robot, unless an agent on the floor took the name while it was away. Then it gets the first free name, and the robot that goes with it. Its title and tickets stay, so it is still the same piece of work.
+
+**Reviewed and Close out share a place.** Marking a result reviewed puts Close out where the Reviewed button was, so two clicks in a row review an agent and close it out. The owner uses it that way on purpose. Leave it.
+
 **Jira tickets.** Most agents are tied to one Jira ticket, and some to several. When every ticket linked to an agent is Done, the agent shows a tickets-done mark. One ticket closing must not change anything on its own.
 
 **Recurring tasks.** The app must show recurring work, such as producing invoices and drafting their emails each month, or the monthly stakeholder update. How those tasks run and what they connect to is not decided yet; the interface has to leave room for it. Proposed and not yet confirmed: a calendar on the office wall, and recurring agents that draft but never send.

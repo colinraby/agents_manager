@@ -217,7 +217,7 @@ fn the_line_at_the_door_is_longest_wait_first_and_desks_do_not_move() {
 }
 
 #[test]
-fn closing_the_session_frees_the_desk_and_a_returning_session_keeps_its_identity() {
+fn closing_the_session_frees_the_desk_and_a_returning_session_is_the_same_agent() {
     let mut records = vec![
         prompt(1.0, "s1", "Fix APP-231 export"),
         prompt(2.0, "s2", "Second task"),
@@ -228,16 +228,46 @@ fn closing_the_session_frees_the_desk_and_a_returning_session_keeps_its_identity
     assert_eq!(o.closed.len(), 1);
     assert_eq!(o.closed[0].reason, "session closed (other)");
 
-    records.push(prompt(150.0, "s3", "Third task"));
     records.push(prompt(200.0, "s1", "One more thing"));
     let o = office(&records);
-    assert_eq!(o.desks[&1].session_id, "s3", "a new agent takes the lowest open desk");
     let back = o.agent("s1").expect("s1 is seated again");
-    assert_eq!(back.desk, 3);
-    assert_eq!(back.name, "Otto");
+    assert_eq!((back.desk, back.name.as_str(), back.robot.as_str()), (1, "Otto", "otto"));
     assert_eq!(back.title, "Fix APP-231 export");
     assert_eq!(back.tickets, vec!["APP-231"]);
     assert!(o.closed.is_empty());
+}
+
+#[test]
+fn a_returning_agent_gets_a_free_name_when_its_own_was_taken() {
+    let mut records = vec![
+        prompt(1.0, "s1", "Fix APP-231 export"),
+        prompt(2.0, "s2", "Second task"),
+        hook(100.0, "s1", "SessionEnd", json!({ "reason": "other" })),
+        prompt(150.0, "s3", "Third task"),
+    ];
+    let o = office(&records);
+    assert_eq!(o.desks[&1].session_id, "s3", "a new agent takes the lowest open desk");
+    assert_eq!(o.desks[&1].name, "Otto", "and the first name nobody is using");
+
+    // It comes back because it works again.
+    records.push(prompt(200.0, "s1", "One more thing"));
+    let o = office(&records);
+    let back = o.agent("s1").expect("s1 is seated again");
+    assert_eq!(back.desk, 3);
+    assert_eq!((back.name.as_str(), back.robot.as_str()), ("Juno", "juno"), "Otto and Ada are taken");
+    assert_eq!(back.title, "Fix APP-231 export", "it is still the same piece of work");
+    assert_eq!(back.tickets, vec!["APP-231"]);
+
+    // It comes back because its session started again.
+    records.pop();
+    records.push(hook(200.0, "s1", "SessionStart", json!({ "source": "resume" })));
+    let o = office(&records);
+    assert_eq!(o.agent("s1").expect("s1 is back").name, "Juno");
+
+    let mut names: Vec<&str> = o.desks.values().map(|a| a.name.as_str()).collect();
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), o.desks.len(), "no two agents on the floor share a name");
 }
 
 #[test]
